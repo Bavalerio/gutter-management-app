@@ -107,8 +107,8 @@ function TransactionModal({ onClose, onSaved }: { onClose: () => void; onSaved: 
   }
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-end md:items-center justify-center z-50 p-4">
-      <div className="card w-full max-w-sm p-6">
+    <div className="fixed inset-0 bg-black/40 flex items-end md:items-center justify-center z-[60] p-4 pb-20 md:pb-4">
+      <div className="card w-full max-w-sm p-6 max-h-[80vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-semibold text-gray-900">Registrar movimiento</h2>
           <button onClick={onClose}><X size={18} className="text-gray-400" /></button>
