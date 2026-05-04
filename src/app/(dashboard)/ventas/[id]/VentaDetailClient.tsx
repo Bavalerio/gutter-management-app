@@ -1,0 +1,306 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Pencil, X, Check, ChevronDown, ChevronUp } from "lucide-react";
+import { toast } from "sonner";
+import { formatCurrency, formatDate, paisLabel } from "@/lib/utils";
+import type { Venta, VentaItem, VentaAuditLog } from "@/modules/sales";
+
+// ── Campo label map ───────────────────────────────────────────────────────────
+const CAMPO_LABELS: Record<string, string> = {
+  cliente_nombre: "Nombre cliente",
+  cliente_tel: "Teléfono",
+  notas: "Notas",
+  item_precio_unitario: "Precio unitario (artículo)",
+};
+
+// ── Motivo modal ──────────────────────────────────────────────────────────────
+function MotivoModal({ onConfirm, onCancel }: { onConfirm: (m: string) => void; onCancel: () => void }) {
+  const [motivo, setMotivo] = useState("");
+  return (
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+      <div className="card w-full max-w-sm p-6 space-y-4">
+        <h3 className="font-semibold text-gray-900">Motivo del cambio</h3>
+        <p className="text-sm text-gray-500">Requerido para mantener trazabilidad de modificaciones.</p>
+        <textarea
+          className="input h-20 resize-none"
+          placeholder="Ej: Error de digitación en precio original"
+          value={motivo}
+          onChange={e => setMotivo(e.target.value)}
+          autoFocus
+        />
+        <div className="flex gap-2">
+          <button onClick={onCancel} className="btn-secondary flex-1">Cancelar</button>
+          <button
+            onClick={() => {
+              if (!motivo.trim()) { toast.error("Ingresa un motivo"); return; }
+              onConfirm(motivo.trim());
+            }}
+            className="btn-primary flex-1"
+          >
+            Confirmar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Main component ────────────────────────────────────────────────────────────
+interface Props {
+  venta: Venta;
+  auditLog: VentaAuditLog[];
+}
+
+export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Props) {
+  const router = useRouter();
+  const [venta, setVenta]     = useState(initial);
+  const [auditLog, setAuditLog] = useState(initialLog);
+  const [showLog, setShowLog] = useState(false);
+
+  // Header edit state
+  const [editingHeader, setEditingHeader] = useState(false);
+  const [hCliente, setHCliente] = useState(venta.cliente_nombre ?? "");
+  const [hTel, setHTel]         = useState(venta.cliente_tel ?? "");
+  const [hNotas, setHNotas]     = useState(venta.notas ?? "");
+  const [savingHeader, setSavingHeader] = useState(false);
+
+  // Item price edit state
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [newPrice, setNewPrice]           = useState("");
+  const [pendingItemId, setPendingItemId] = useState<string | null>(null); // waiting for motivo
+
+  async function reloadAuditLog() {
+    const res = await fetch(`/api/sales/${venta.id}/audit`);
+    if (res.ok) setAuditLog(await res.json());
+  }
+
+  // ── Header save ──
+  async function saveHeader() {
+    setSavingHeader(true);
+    const res = await fetch(`/api/sales/${venta.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: "header",
+        changes: {
+          cliente_nombre: hCliente.trim() || null,
+          cliente_tel: hTel.trim() || null,
+          notas: hNotas.trim() || null,
+        },
+      }),
+    });
+    setSavingHeader(false);
+    if (res.ok) {
+      setVenta(v => ({ ...v, cliente_nombre: hCliente.trim() || null, cliente_tel: hTel.trim() || null, notas: hNotas.trim() || null }));
+      setEditingHeader(false);
+      toast.success("Datos actualizados");
+      reloadAuditLog();
+      router.refresh();
+    } else {
+      const j = await res.json();
+      toast.error(j.error ?? "Error al guardar");
+    }
+  }
+
+  // ── Item price save (after motivo) ──
+  async function saveItemPrice(motivo: string) {
+    if (!pendingItemId) return;
+    const price = parseFloat(newPrice);
+    if (isNaN(price) || price < 0) { toast.error("Precio inválido"); return; }
+
+    const res = await fetch(`/api/sales/${venta.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "item_price", item_id: pendingItemId, new_price: price, motivo }),
+    });
+
+    setPendingItemId(null);
+    setEditingItemId(null);
+
+    if (res.ok) {
+      // Refresh items from server
+      const ventaRes = await fetch(`/api/sales/${venta.id}/detail`);
+      if (ventaRes.ok) setVenta(await ventaRes.json());
+      toast.success("Precio actualizado");
+      reloadAuditLog();
+      router.refresh();
+    } else {
+      const j = await res.json();
+      toast.error(j.error ?? "Error al guardar");
+    }
+  }
+
+  const items = venta.venta_items ?? [];
+
+  return (
+    <div className="space-y-5 max-w-2xl">
+
+      {/* ── Header card ── */}
+      <div className="card p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <span className="font-mono font-bold text-primary-600 text-lg">{venta.numero_factura}</span>
+            <span className="text-gray-400 text-sm ml-3">{formatDate(venta.fecha)}</span>
+          </div>
+          {!editingHeader ? (
+            <button onClick={() => setEditingHeader(true)} className="btn-secondary flex items-center gap-1.5 text-sm py-1.5">
+              <Pencil size={13} /> Editar datos
+            </button>
+          ) : (
+            <div className="flex gap-2">
+              <button onClick={() => setEditingHeader(false)} className="btn-secondary p-1.5"><X size={14} /></button>
+              <button onClick={saveHeader} disabled={savingHeader} className="btn-primary flex items-center gap-1 text-sm py-1.5 px-3">
+                <Check size={13} /> {savingHeader ? "Guardando..." : "Guardar"}
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 text-sm">
+          <div>
+            <label className="label">Cliente</label>
+            {editingHeader
+              ? <input className="input" value={hCliente} onChange={e => setHCliente(e.target.value)} placeholder="Nombre del cliente" />
+              : <p className="py-1 text-gray-700">{venta.cliente_nombre ?? <span className="text-gray-400">—</span>}</p>
+            }
+          </div>
+          <div>
+            <label className="label">Teléfono</label>
+            {editingHeader
+              ? <input className="input" value={hTel} onChange={e => setHTel(e.target.value)} placeholder="8888-0000" />
+              : <p className="py-1 text-gray-700">{venta.cliente_tel ?? <span className="text-gray-400">—</span>}</p>
+            }
+          </div>
+          <div>
+            <label className="label">País</label>
+            <p className="py-1 text-gray-700">{paisLabel(venta.pais)}</p>
+          </div>
+          <div>
+            <label className="label">Moneda</label>
+            <p className="py-1 text-gray-700">{venta.moneda}</p>
+          </div>
+          <div className="col-span-2">
+            <label className="label">Notas</label>
+            {editingHeader
+              ? <textarea className="input h-16 resize-none" value={hNotas} onChange={e => setHNotas(e.target.value)} />
+              : <p className="py-1 text-gray-700">{venta.notas ?? <span className="text-gray-400">—</span>}</p>
+            }
+          </div>
+        </div>
+      </div>
+
+      {/* ── Items table ── */}
+      <div className="card overflow-hidden">
+        <div className="px-4 py-3 border-b border-gray-100">
+          <h2 className="text-sm font-medium text-gray-700">Artículos</h2>
+          <p className="text-xs text-gray-400 mt-0.5">Haz clic en un precio para editarlo. Requiere motivo.</p>
+        </div>
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="bg-gray-50 border-b border-gray-100">
+              <th className="text-left px-4 py-2 text-xs font-medium text-gray-500">Descripción</th>
+              <th className="text-right px-3 py-2 text-xs font-medium text-gray-500">Cant.</th>
+              <th className="text-right px-3 py-2 text-xs font-medium text-gray-500">Precio unit.</th>
+              <th className="text-right px-4 py-2 text-xs font-medium text-gray-500">Subtotal</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item: VentaItem) => (
+              <tr key={item.id} className="border-b border-gray-50">
+                <td className="px-4 py-3 text-gray-800">{item.descripcion}</td>
+                <td className="px-3 py-3 text-right text-gray-600">{item.cantidad}</td>
+                <td className="px-3 py-3 text-right">
+                  {editingItemId === item.id ? (
+                    <div className="flex items-center gap-1 justify-end">
+                      <input
+                        type="number" min="0" step="0.01"
+                        className="input w-28 text-right text-sm py-1"
+                        value={newPrice}
+                        onChange={e => setNewPrice(e.target.value)}
+                        autoFocus
+                      />
+                      <button onClick={() => setPendingItemId(item.id)} className="p-1 text-green-600 hover:text-green-700"><Check size={14} /></button>
+                      <button onClick={() => setEditingItemId(null)} className="p-1 text-gray-400 hover:text-gray-600"><X size={14} /></button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => { setEditingItemId(item.id); setNewPrice(String(item.precio_unitario)); }}
+                      className="text-right font-medium text-gray-800 hover:text-primary-600 hover:underline transition-colors"
+                      title="Clic para editar precio"
+                    >
+                      {formatCurrency(item.precio_unitario, venta.moneda)}
+                    </button>
+                  )}
+                </td>
+                <td className="px-4 py-3 text-right font-medium text-gray-900">
+                  {formatCurrency(item.subtotal, venta.moneda)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="bg-gray-50 border-t border-gray-200">
+              <td colSpan={3} className="px-4 py-3 text-sm font-semibold text-gray-700 text-right">Total</td>
+              <td className="px-4 py-3 text-right text-base font-bold text-gray-900">
+                {formatCurrency(venta.total, venta.moneda)}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      {/* ── Audit log ── */}
+      <div className="card overflow-hidden">
+        <button
+          onClick={() => setShowLog(v => !v)}
+          className="w-full flex items-center justify-between px-4 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
+        >
+          <span>Historial de cambios {auditLog.length > 0 && <span className="ml-1 text-xs bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded-full">{auditLog.length}</span>}</span>
+          {showLog ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+        </button>
+
+        {showLog && (
+          auditLog.length === 0 ? (
+            <p className="px-4 py-4 text-sm text-gray-400">Sin modificaciones registradas.</p>
+          ) : (
+            <div className="divide-y divide-gray-50">
+              {auditLog.map(log => (
+                <div key={log.id} className="px-4 py-3 text-sm">
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="font-medium text-gray-700">
+                      {log.profiles?.full_name ?? "Usuario desconocido"}
+                    </span>
+                    <span className="text-xs text-gray-400">
+                      {new Date(log.modificado_at).toLocaleString("es-CR")}
+                    </span>
+                  </div>
+                  <div className="text-xs text-gray-500 space-y-0.5">
+                    <div>
+                      <span className="font-medium">{CAMPO_LABELS[log.campo] ?? log.campo}:</span>{" "}
+                      <span className="line-through text-red-500">{log.valor_anterior ?? "—"}</span>
+                      {" → "}
+                      <span className="text-green-600">{log.valor_nuevo ?? "—"}</span>
+                    </div>
+                    {log.motivo && (
+                      <div className="text-gray-400 italic">Motivo: {log.motivo}</div>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )
+        )}
+      </div>
+
+      {/* ── Motivo modal ── */}
+      {pendingItemId && (
+        <MotivoModal
+          onConfirm={saveItemPrice}
+          onCancel={() => setPendingItemId(null)}
+        />
+      )}
+    </div>
+  );
+}

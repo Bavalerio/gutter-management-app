@@ -1,0 +1,15 @@
+{
+  "extends": "next/core-web-vitals",
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          "*/modules/inventory/queries/*",
+          "*/modules/sales/queries*",
+          "*/modules/finance/queries*"
+        ]
+      }
+    ]
+  }
+}

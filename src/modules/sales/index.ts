@@ -1,0 +1,26 @@
+// PUBLIC INTERFACE — only import from this file
+export type {
+  Venta, VentaItem, CreateVentaInput, CreateVentaItemInput,
+  UpdateSaleHeaderInput, VentaAuditLog,
+  SaleFilters, SalesSummary, Moneda, Pais,
+} from "./types";
+
+import {
+  fetchSales, fetchSaleById, insertSaleAtomic, fetchSalesSummary,
+  updateSaleHeader, updateItemPrice, fetchAuditLog,
+} from "./queries";
+import type { CreateVentaInput, SaleFilters } from "./types";
+
+export const getSales      = (filters?: SaleFilters) => fetchSales(filters);
+export const getSaleById   = (id: string) => fetchSaleById(id);
+export const getSalesSummary = fetchSalesSummary;
+export const getAuditLog   = (ventaId: string) => fetchAuditLog(ventaId);
+export const editSaleHeader = updateSaleHeader;
+export const editItemPrice  = updateItemPrice;
+
+export async function createSale(input: CreateVentaInput): Promise<string> {
+  if (!input.items || input.items.length === 0) {
+    throw new Error("La venta debe tener al menos un artículo.");
+  }
+  return insertSaleAtomic(input);
+}
