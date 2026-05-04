@@ -1,31 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard, Package, ShoppingCart, TrendingUp, Users, Settings, LogOut
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import { useRouter } from "next/navigation";
+import { useClerk } from "@clerk/nextjs";
 
 const nav = [
-  { href: "/dashboard",   label: "Inicio",      icon: LayoutDashboard },
-  { href: "/inventario",  label: "Inventario",  icon: Package },
-  { href: "/ventas",      label: "Ventas",      icon: ShoppingCart },
-  { href: "/finanzas",    label: "Finanzas",    icon: TrendingUp },
-  { href: "/personal",    label: "Personal",    icon: Users },
+  { href: "/dashboard",  label: "Inicio",     icon: LayoutDashboard },
+  { href: "/inventario", label: "Inventario", icon: Package },
+  { href: "/ventas",     label: "Ventas",     icon: ShoppingCart },
+  { href: "/finanzas",   label: "Finanzas",   icon: TrendingUp },
+  { href: "/personal",   label: "Personal",   icon: Users },
 ];
 
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
+  const { signOut } = useClerk();
 
-  async function handleLogout() {
-    const sb = getSupabaseBrowserClient();
-    await sb.auth.signOut();
-    router.push("/login");
-    router.refresh();
+  function handleLogout() {
+    signOut(() => router.push("/sign-in"));
   }
 
   return (

@@ -1,10 +1,7 @@
-import { requireSession } from "@/modules/auth";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { MobileNav } from "@/components/layout/MobileNav";
 
-export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
-  await requireSession();
-
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen bg-gray-50">
       <Sidebar />

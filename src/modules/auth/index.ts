@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { auth, currentUser } from "@clerk/nextjs/server";
+import { getSupabaseAdminClient } from "@/lib/supabase/server";
 
 export type UserRole = "admin" | "operario";
 export type Pais = "CR" | "PA";
@@ -10,59 +11,44 @@ export interface UserProfile {
   full_name: string | null;
   role: UserRole;
   pais_default: Pais;
-  last_password_change: string | null;
-}
-
-export async function getSession() {
-  const supabase = await getSupabaseServerClient();
-  const { data } = await supabase.auth.getSession();
-  return data.session;
 }
 
 export async function requireSession() {
-  const session = await getSession();
-  if (!session) redirect("/login");
-  return session;
+  const { userId } = await auth();
+  if (!userId) redirect("/sign-in");
+  return userId;
 }
 
 export async function getCurrentUser(): Promise<UserProfile> {
-  const supabase = await getSupabaseServerClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  const { userId } = await auth();
+  if (!userId) redirect("/sign-in");
 
-  const { data: profile } = await supabase
+  const clerkUser = await currentUser();
+  const email = clerkUser?.emailAddresses[0]?.emailAddress ?? "";
+
+  const sb = getSupabaseAdminClient();
+  await sb.from("profiles").upsert(
+    { id: userId },
+    { onConflict: "id", ignoreDuplicates: true }
+  );
+
+  const { data: profile } = await sb
     .from("profiles")
-    .select("id, full_name, role, pais_default, last_password_change")
-    .eq("id", user.id)
+    .select("full_name, role, pais_default")
+    .eq("id", userId)
     .single();
 
   return {
-    id: user.id,
-    email: user.email ?? "",
+    id: userId,
+    email,
     full_name: profile?.full_name ?? null,
-    role: profile?.role ?? "operario",
-    pais_default: profile?.pais_default ?? "CR",
-    last_password_change: profile?.last_password_change ?? null,
+    role: (profile?.role as UserRole) ?? "operario",
+    pais_default: (profile?.pais_default as Pais) ?? "CR",
   };
 }
 
 export async function updateProfile(userId: string, data: { full_name?: string; pais_default?: Pais }) {
-  const supabase = await getSupabaseServerClient();
-  const { error } = await supabase.from("profiles").update(data).eq("id", userId);
+  const sb = getSupabaseAdminClient();
+  const { error } = await sb.from("profiles").update(data).eq("id", userId);
   if (error) throw new Error(error.message);
-}
-
-export async function markPasswordChanged(userId: string) {
-  const supabase = await getSupabaseServerClient();
-  const { error } = await supabase
-    .from("profiles")
-    .update({ last_password_change: new Date().toISOString() })
-    .eq("id", userId);
-  if (error) throw new Error(error.message);
-}
-
-export async function signOut() {
-  const supabase = await getSupabaseServerClient();
-  await supabase.auth.signOut();
-  redirect("/login");
 }
