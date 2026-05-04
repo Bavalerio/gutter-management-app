@@ -1,13 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { recordExpense, recordIncome, getTransactions } from "@/modules/finance";
 import type { CreateTransactionInput } from "@/modules/finance";
-
-async function requireAuth() {
-  const sb = await getSupabaseServerClient();
-  const { data: { user } } = await sb.auth.getUser();
-  return user;
-}
+import { requireAuth } from "@/lib/require-auth";
 
 export async function GET() {
   const user = await requireAuth();

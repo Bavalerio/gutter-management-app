@@ -1,13 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { createEmpleado, updateEmpleado, deleteEmpleado } from "@/modules/personal";
 import type { CreateEmpleadoInput } from "@/modules/personal";
-
-async function requireAuth() {
-  const sb = await getSupabaseServerClient();
-  const { data: { user } } = await sb.auth.getUser();
-  return user;
-}
+import { requireAuth } from "@/lib/require-auth";
 
 export async function POST(req: NextRequest) {
   const user = await requireAuth();

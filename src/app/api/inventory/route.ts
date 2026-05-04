@@ -1,14 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { createItem, deleteItem, updateItem } from "@/modules/inventory";
 import type { InventoryItemType } from "@/modules/inventory";
-
-async function requireAuth() {
-  const sb = await getSupabaseServerClient();
-  const { data: { user } } = await sb.auth.getUser();
-  if (!user) return null;
-  return user;
-}
+import { requireAuth } from "@/lib/require-auth";
 
 export async function POST(req: NextRequest) {
   const user = await requireAuth();
