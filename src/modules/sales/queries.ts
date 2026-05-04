@@ -1,58 +1,77 @@
-import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { db, schema } from "@/db";
+import { eq, desc, gte, lte, and, sql } from "drizzle-orm";
 import type {
   Venta, CreateVentaInput, SaleFilters, SalesSummary,
   UpdateSaleHeaderInput, VentaAuditLog, AddVentaItemInput,
 } from "./types";
 
+function toVenta(v: typeof schema.ventas.$inferSelect & { venta_items: (typeof schema.ventaItems.$inferSelect)[] }): Venta {
+  return {
+    ...v,
+    subtotal:    Number(v.subtotal),
+    total:       Number(v.total),
+    moneda:      v.moneda as "CRC" | "USD",
+    pais:        v.pais as "CR" | "PA",
+    created_at:  v.created_at.toISOString(),
+    anulada_at:  v.anulada_at?.toISOString() ?? null,
+    venta_items: v.venta_items.map(i => ({
+      ...i,
+      cantidad:        Number(i.cantidad),
+      precio_unitario: Number(i.precio_unitario),
+      subtotal:        i.subtotal != null ? Number(i.subtotal) : 0,
+    })),
+  };
+}
+
 export async function fetchSales(filters?: SaleFilters): Promise<Venta[]> {
-  const sb = await getSupabaseServerClient();
-  let q = sb.from("ventas").select("*, venta_items(*)").order("fecha", { ascending: false });
+  const conditions = [];
+  if (filters?.pais)   conditions.push(eq(schema.ventas.pais, filters.pais));
+  if (filters?.moneda) conditions.push(eq(schema.ventas.moneda, filters.moneda));
+  if (filters?.desde)  conditions.push(gte(schema.ventas.fecha, filters.desde));
+  if (filters?.hasta)  conditions.push(lte(schema.ventas.fecha, filters.hasta));
 
-  if (filters?.pais)   q = q.eq("pais", filters.pais);
-  if (filters?.moneda) q = q.eq("moneda", filters.moneda);
-  if (filters?.desde)  q = q.gte("fecha", filters.desde);
-  if (filters?.hasta)  q = q.lte("fecha", filters.hasta);
+  const rows = await db.query.ventas.findMany({
+    with: { venta_items: true },
+    where: conditions.length ? and(...conditions) : undefined,
+    orderBy: [desc(schema.ventas.fecha)],
+  });
 
-  const { data, error } = await q;
-  if (error) throw new Error(error.message);
-  return data ?? [];
+  return rows.map(r => toVenta(r as Parameters<typeof toVenta>[0]));
 }
 
 export async function fetchSaleById(id: string): Promise<Venta | null> {
-  const sb = await getSupabaseServerClient();
-  const { data, error } = await sb
-    .from("ventas")
-    .select("*, venta_items(*)")
-    .eq("id", id)
-    .single();
-  if (error) return null;
-  return data;
+  const row = await db.query.ventas.findFirst({
+    with: { venta_items: true },
+    where: eq(schema.ventas.id, id),
+  });
+  if (!row) return null;
+  return toVenta(row as Parameters<typeof toVenta>[0]);
 }
 
 export async function insertSaleAtomic(input: CreateVentaInput): Promise<string> {
-  const sb = await getSupabaseServerClient();
-  const { data, error } = await sb.rpc("create_sale_atomic", {
-    p_venta: {
-      fecha: input.fecha,
-      cliente_nombre: input.cliente_nombre ?? "",
-      cliente_tel: input.cliente_tel ?? "",
-      subtotal: input.subtotal,
-      total: input.total,
-      moneda: input.moneda,
-      pais: input.pais,
-      notas: input.notas ?? "",
-      created_by: input.created_by,
-    },
-    p_items: input.items.map(item => ({
-      item_type: item.item_type,
-      item_id: item.item_id ?? "",
-      descripcion: item.descripcion,
-      cantidad: item.cantidad,
-      precio_unitario: item.precio_unitario,
-    })),
-  });
-  if (error) throw new Error(error.message);
-  return data as string;
+  const result = await db.execute(sql`
+    SELECT public.create_sale_atomic(
+      ${JSON.stringify({
+        fecha:          input.fecha,
+        cliente_nombre: input.cliente_nombre ?? "",
+        cliente_tel:    input.cliente_tel ?? "",
+        subtotal:       input.subtotal,
+        total:          input.total,
+        moneda:         input.moneda,
+        pais:           input.pais,
+        notas:          input.notas ?? "",
+        created_by:     input.created_by,
+      })}::jsonb,
+      ${JSON.stringify(input.items.map(item => ({
+        item_type:       item.item_type,
+        item_id:         item.item_id ?? "",
+        descripcion:     item.descripcion,
+        cantidad:        item.cantidad,
+        precio_unitario: item.precio_unitario,
+      })))}::jsonb
+    )
+  `);
+  return (result[0] as { create_sale_atomic: string }).create_sale_atomic;
 }
 
 export async function updateSaleHeader(
@@ -61,32 +80,29 @@ export async function updateSaleHeader(
   userId: string,
   motivo?: string,
 ): Promise<void> {
-  const sb = await getSupabaseServerClient();
+  const current = await db.select({
+    cliente_nombre: schema.ventas.cliente_nombre,
+    cliente_tel:    schema.ventas.cliente_tel,
+    notas:          schema.ventas.notas,
+  }).from(schema.ventas).where(eq(schema.ventas.id, ventaId)).limit(1);
 
-  const { data: current, error: fetchErr } = await sb
-    .from("ventas")
-    .select("cliente_nombre, cliente_tel, notas")
-    .eq("id", ventaId)
-    .single();
-  if (fetchErr) throw new Error(fetchErr.message);
+  if (!current[0]) throw new Error("Factura no encontrada");
 
-  const { error: updateErr } = await sb.from("ventas").update(changes).eq("id", ventaId);
-  if (updateErr) throw new Error(updateErr.message);
+  await db.update(schema.ventas).set(changes).where(eq(schema.ventas.id, ventaId));
 
   const entries = (Object.entries(changes) as [keyof UpdateSaleHeaderInput, string | null | undefined][])
-    .filter(([campo, val]) => String(current?.[campo] ?? "") !== String(val ?? ""))
+    .filter(([campo, val]) => String(current[0][campo] ?? "") !== String(val ?? ""))
     .map(([campo, val]) => ({
-      venta_id: ventaId,
+      venta_id:       ventaId,
       modificado_por: userId,
       campo,
-      valor_anterior: current?.[campo] ?? null,
-      valor_nuevo: val ?? null,
-      motivo: motivo ?? null,
+      valor_anterior: current[0][campo] ?? null,
+      valor_nuevo:    val ?? null,
+      motivo:         motivo ?? null,
     }));
 
   if (entries.length > 0) {
-    const { error: logErr } = await sb.from("venta_audit_log").insert(entries);
-    if (logErr) throw new Error(logErr.message);
+    await db.insert(schema.ventaAuditLog).values(entries);
   }
 }
 
@@ -97,73 +113,59 @@ export async function updateItemPrice(
   userId: string,
   motivo: string,
 ): Promise<void> {
-  const sb = await getSupabaseServerClient();
+  const item = await db.select({
+    precio_unitario: schema.ventaItems.precio_unitario,
+    descripcion:     schema.ventaItems.descripcion,
+  }).from(schema.ventaItems).where(eq(schema.ventaItems.id, itemId)).limit(1);
 
-  const { data: item, error: fetchErr } = await sb
-    .from("venta_items")
-    .select("precio_unitario, descripcion")
-    .eq("id", itemId)
-    .single();
-  if (fetchErr) throw new Error(fetchErr.message);
+  if (!item[0]) throw new Error("Item no encontrado");
 
-  const { error: updateErr } = await sb
-    .from("venta_items")
-    .update({ precio_unitario: newPrice })
-    .eq("id", itemId);
-  if (updateErr) throw new Error(updateErr.message);
+  await db.update(schema.ventaItems)
+    .set({ precio_unitario: String(newPrice) })
+    .where(eq(schema.ventaItems.id, itemId));
 
-  // Recalculate from the generated subtotal column
-  const { data: items, error: itemsErr } = await sb
-    .from("venta_items")
-    .select("subtotal")
-    .eq("venta_id", ventaId);
-  if (itemsErr) throw new Error(itemsErr.message);
+  const items = await db.select({ subtotal: schema.ventaItems.subtotal })
+    .from(schema.ventaItems)
+    .where(eq(schema.ventaItems.venta_id, ventaId));
 
-  const newTotal = (items ?? []).reduce((s, i) => s + Number(i.subtotal), 0);
+  const newTotal = items.reduce((s, i) => s + Number(i.subtotal ?? 0), 0);
 
-  const { error: ventaErr } = await sb
-    .from("ventas")
-    .update({ subtotal: newTotal, total: newTotal })
-    .eq("id", ventaId);
-  if (ventaErr) throw new Error(ventaErr.message);
+  await db.update(schema.ventas)
+    .set({ subtotal: String(newTotal), total: String(newTotal) })
+    .where(eq(schema.ventas.id, ventaId));
 
-  // Keep the finanzas income record in sync
-  await sb
-    .from("finanzas")
-    .update({ monto: newTotal })
-    .eq("venta_id", ventaId)
-    .eq("tipo", "ingreso");
+  await db.update(schema.finanzas)
+    .set({ monto: String(newTotal) })
+    .where(and(eq(schema.finanzas.venta_id, ventaId), eq(schema.finanzas.tipo, "ingreso")));
 
-  const { error: logErr } = await sb.from("venta_audit_log").insert({
-    venta_id: ventaId,
+  await db.insert(schema.ventaAuditLog).values({
+    venta_id:       ventaId,
     modificado_por: userId,
-    campo: "item_precio_unitario",
-    valor_anterior: String(item?.precio_unitario ?? ""),
-    valor_nuevo: String(newPrice),
+    campo:          "item_precio_unitario",
+    valor_anterior: String(item[0].precio_unitario ?? ""),
+    valor_nuevo:    String(newPrice),
     motivo,
   });
-  if (logErr) throw new Error(logErr.message);
 }
 
 export async function fetchAuditLog(ventaId: string): Promise<VentaAuditLog[]> {
-  const sb = await getSupabaseServerClient();
-  const { data, error } = await sb
-    .from("venta_audit_log")
-    .select("*, profiles(full_name)")
-    .eq("venta_id", ventaId)
-    .order("modificado_at", { ascending: false });
-  if (error) throw new Error(error.message);
-  return data ?? [];
+  const rows = await db.query.ventaAuditLog.findMany({
+    with: { profiles: { columns: { full_name: true } } },
+    where: eq(schema.ventaAuditLog.venta_id, ventaId),
+    orderBy: [desc(schema.ventaAuditLog.modificado_at)],
+  });
+
+  return rows.map(r => ({
+    ...r,
+    modificado_at: r.modificado_at.toISOString(),
+    profiles: r.profiles ?? null,
+  })) as VentaAuditLog[];
 }
 
 export async function voidSale(ventaId: string, userId: string, motivo: string): Promise<void> {
-  const sb = await getSupabaseServerClient();
-  const { error } = await sb.rpc("void_sale", {
-    p_venta_id: ventaId,
-    p_user_id:  userId,
-    p_motivo:   motivo,
-  });
-  if (error) throw new Error(error.message);
+  await db.execute(sql`
+    SELECT public.void_sale(${ventaId}::uuid, ${userId}, ${motivo})
+  `);
 }
 
 export async function addVentaItem(
@@ -171,55 +173,56 @@ export async function addVentaItem(
   item: AddVentaItemInput,
   userId: string,
 ): Promise<void> {
-  const sb = await getSupabaseServerClient();
+  const venta = await db.select({ anulada: schema.ventas.anulada })
+    .from(schema.ventas)
+    .where(eq(schema.ventas.id, ventaId))
+    .limit(1);
 
-  const { data: venta, error: ventaErr } = await sb
-    .from("ventas").select("anulada").eq("id", ventaId).single();
-  if (ventaErr || !venta) throw new Error("Factura no encontrada");
-  if (venta.anulada) throw new Error("No se puede modificar una factura anulada");
+  if (!venta[0]) throw new Error("Factura no encontrada");
+  if (venta[0].anulada) throw new Error("No se puede modificar una factura anulada");
 
-  const { error: insertErr } = await sb.from("venta_items").insert({
-    venta_id: ventaId,
-    item_type: item.item_type,
-    descripcion: item.descripcion,
-    cantidad: item.cantidad,
-    precio_unitario: item.precio_unitario,
+  await db.insert(schema.ventaItems).values({
+    venta_id:        ventaId,
+    item_type:       item.item_type,
+    descripcion:     item.descripcion,
+    cantidad:        String(item.cantidad),
+    precio_unitario: String(item.precio_unitario),
   });
-  if (insertErr) throw new Error(insertErr.message);
 
-  const { data: items, error: itemsErr } = await sb
-    .from("venta_items").select("subtotal").eq("venta_id", ventaId);
-  if (itemsErr) throw new Error(itemsErr.message);
+  const items = await db.select({ subtotal: schema.ventaItems.subtotal })
+    .from(schema.ventaItems)
+    .where(eq(schema.ventaItems.venta_id, ventaId));
 
-  const newTotal = (items ?? []).reduce((s, i) => s + Number(i.subtotal), 0);
+  const newTotal = items.reduce((s, i) => s + Number(i.subtotal ?? 0), 0);
 
-  const { error: updateErr } = await sb
-    .from("ventas").update({ subtotal: newTotal, total: newTotal }).eq("id", ventaId);
-  if (updateErr) throw new Error(updateErr.message);
+  await db.update(schema.ventas)
+    .set({ subtotal: String(newTotal), total: String(newTotal) })
+    .where(eq(schema.ventas.id, ventaId));
 
-  await sb.from("finanzas")
-    .update({ monto: newTotal })
-    .eq("venta_id", ventaId).eq("tipo", "ingreso");
+  await db.update(schema.finanzas)
+    .set({ monto: String(newTotal) })
+    .where(and(eq(schema.finanzas.venta_id, ventaId), eq(schema.finanzas.tipo, "ingreso")));
 
-  await sb.from("venta_audit_log").insert({
-    venta_id: ventaId,
+  await db.insert(schema.ventaAuditLog).values({
+    venta_id:       ventaId,
     modificado_por: userId,
-    campo: "item_agregado",
+    campo:          "item_agregado",
     valor_anterior: null,
-    valor_nuevo: `${item.descripcion} ×${item.cantidad}`,
-    motivo: "Línea agregada a factura existente",
+    valor_nuevo:    `${item.descripcion} ×${item.cantidad}`,
+    motivo:         "Línea agregada a factura existente",
   });
 }
 
 export async function fetchSalesSummary(): Promise<SalesSummary> {
-  const sb = await getSupabaseServerClient();
-  const { data, error } = await sb.from("ventas").select("total, moneda, pais").eq("anulada", false);
-  if (error) throw new Error(error.message);
+  const rows = await db.select({
+    total:  schema.ventas.total,
+    moneda: schema.ventas.moneda,
+    pais:   schema.ventas.pais,
+  }).from(schema.ventas).where(eq(schema.ventas.anulada, false));
 
-  const rows = data ?? [];
   const summary: SalesSummary = {
-    total_ventas: rows.reduce((s, r) => s + r.total, 0),
-    num_ventas: rows.length,
+    total_ventas: rows.reduce((s, r) => s + Number(r.total), 0),
+    num_ventas:   rows.length,
     por_pais: {
       CR: { total: 0, count: 0, moneda: "CRC" },
       PA: { total: 0, count: 0, moneda: "USD" },
@@ -228,9 +231,9 @@ export async function fetchSalesSummary(): Promise<SalesSummary> {
 
   rows.forEach(r => {
     const p = r.pais as "CR" | "PA";
-    summary.por_pais[p].total += r.total;
-    summary.por_pais[p].count += 1;
-    summary.por_pais[p].moneda = r.moneda;
+    summary.por_pais[p].total  += Number(r.total);
+    summary.por_pais[p].count  += 1;
+    summary.por_pais[p].moneda  = r.moneda as "CRC" | "USD";
   });
 
   return summary;
