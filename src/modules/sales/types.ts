@@ -25,7 +25,18 @@ export interface Venta {
   notas: string | null;
   created_by: string | null;
   created_at: string;
+  anulada: boolean;
+  anulada_at: string | null;
+  anulada_por: string | null;
+  anulada_motivo: string | null;
   venta_items?: VentaItem[];
+}
+
+export interface AddVentaItemInput {
+  item_type: string;
+  descripcion: string;
+  cantidad: number;
+  precio_unitario: number;
 }
 
 export interface VentaAuditLog {

@@ -1,7 +1,7 @@
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import type {
   Venta, CreateVentaInput, SaleFilters, SalesSummary,
-  UpdateSaleHeaderInput, VentaAuditLog,
+  UpdateSaleHeaderInput, VentaAuditLog, AddVentaItemInput,
 } from "./types";
 
 export async function fetchSales(filters?: SaleFilters): Promise<Venta[]> {
@@ -156,9 +156,64 @@ export async function fetchAuditLog(ventaId: string): Promise<VentaAuditLog[]> {
   return data ?? [];
 }
 
+export async function voidSale(ventaId: string, userId: string, motivo: string): Promise<void> {
+  const sb = await getSupabaseServerClient();
+  const { error } = await sb.rpc("void_sale", {
+    p_venta_id: ventaId,
+    p_user_id:  userId,
+    p_motivo:   motivo,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function addVentaItem(
+  ventaId: string,
+  item: AddVentaItemInput,
+  userId: string,
+): Promise<void> {
+  const sb = await getSupabaseServerClient();
+
+  const { data: venta, error: ventaErr } = await sb
+    .from("ventas").select("anulada").eq("id", ventaId).single();
+  if (ventaErr || !venta) throw new Error("Factura no encontrada");
+  if (venta.anulada) throw new Error("No se puede modificar una factura anulada");
+
+  const { error: insertErr } = await sb.from("venta_items").insert({
+    venta_id: ventaId,
+    item_type: item.item_type,
+    descripcion: item.descripcion,
+    cantidad: item.cantidad,
+    precio_unitario: item.precio_unitario,
+  });
+  if (insertErr) throw new Error(insertErr.message);
+
+  const { data: items, error: itemsErr } = await sb
+    .from("venta_items").select("subtotal").eq("venta_id", ventaId);
+  if (itemsErr) throw new Error(itemsErr.message);
+
+  const newTotal = (items ?? []).reduce((s, i) => s + Number(i.subtotal), 0);
+
+  const { error: updateErr } = await sb
+    .from("ventas").update({ subtotal: newTotal, total: newTotal }).eq("id", ventaId);
+  if (updateErr) throw new Error(updateErr.message);
+
+  await sb.from("finanzas")
+    .update({ monto: newTotal })
+    .eq("venta_id", ventaId).eq("tipo", "ingreso");
+
+  await sb.from("venta_audit_log").insert({
+    venta_id: ventaId,
+    modificado_por: userId,
+    campo: "item_agregado",
+    valor_anterior: null,
+    valor_nuevo: `${item.descripcion} ×${item.cantidad}`,
+    motivo: "Línea agregada a factura existente",
+  });
+}
+
 export async function fetchSalesSummary(): Promise<SalesSummary> {
   const sb = await getSupabaseServerClient();
-  const { data, error } = await sb.from("ventas").select("total, moneda, pais");
+  const { data, error } = await sb.from("ventas").select("total, moneda, pais").eq("anulada", false);
   if (error) throw new Error(error.message);
 
   const rows = data ?? [];

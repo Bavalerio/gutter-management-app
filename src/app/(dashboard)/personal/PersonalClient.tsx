@@ -8,7 +8,7 @@ import type { Empleado, AsistenciaRecord, WeeklyAttendance } from "@/modules/per
 
 // ── Date helpers ──────────────────────────────────────────────────────────────
 
-const DAYS = ["Lun", "Mar", "Mié", "Jue", "Vie"];
+const DAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 
 function getMondayOf(d: Date): Date {
   const day = d.getDay();
@@ -24,7 +24,7 @@ function toYMD(d: Date): string {
 }
 
 function getWeekDates(monday: Date): Date[] {
-  return Array.from({ length: 5 }, (_, i) => {
+  return Array.from({ length: 6 }, (_, i) => {
     const d = new Date(monday);
     d.setDate(monday.getDate() + i);
     return d;
@@ -32,10 +32,10 @@ function getWeekDates(monday: Date): Date[] {
 }
 
 function formatWeekLabel(monday: Date): string {
-  const friday = new Date(monday);
-  friday.setDate(monday.getDate() + 4);
+  const sabado = new Date(monday);
+  sabado.setDate(monday.getDate() + 5);
   const opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" };
-  return `${monday.toLocaleDateString("es-CR", opts)} – ${friday.toLocaleDateString("es-CR", opts)} ${friday.getFullYear()}`;
+  return `${monday.toLocaleDateString("es-CR", opts)} – ${sabado.toLocaleDateString("es-CR", opts)} ${sabado.getFullYear()}`;
 }
 
 // ── Employee modal ─────────────────────────────────────────────────────────────
@@ -79,8 +79,8 @@ function EmpleadoModal({ initial, onClose, onSaved }: ModalProps) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-end md:items-center justify-center z-50 p-4">
-      <div className="card w-full max-w-md p-6">
+    <div className="fixed inset-0 bg-black/40 flex items-end md:items-center justify-center z-[60] p-4 pb-20 md:pb-4">
+      <div className="card w-full max-w-md p-6 max-h-[80vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-semibold text-gray-900">{initial ? "Editar empleado" : "Agregar empleado"}</h2>
           <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600"><X size={18} /></button>
@@ -214,13 +214,13 @@ export function PersonalClient() {
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={9} className="text-center py-8 text-gray-400">Cargando...</td></tr>
+              <tr><td colSpan={10} className="text-center py-8 text-gray-400">Cargando...</td></tr>
             ) : empleados.length === 0 ? (
-              <tr><td colSpan={9} className="text-center py-8 text-gray-400">No hay empleados registrados.</td></tr>
+              <tr><td colSpan={10} className="text-center py-8 text-gray-400">No hay empleados registrados.</td></tr>
             ) : (
               empleados.map(emp => {
                 const diasPresente = weekDates.filter(d => attendanceMap[`${emp.id}_${toYMD(d)}`]).length;
-                const salarioSemana = emp.salario * (diasPresente / 5);
+                const salarioSemana = emp.salario * (diasPresente / 6);
                 return (
                   <tr key={emp.id} className="border-b border-gray-50 hover:bg-gray-50/50">
                     <td className="px-4 py-3">
@@ -249,11 +249,11 @@ export function PersonalClient() {
                     })}
                     <td className="text-center px-3 py-3">
                       <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                        diasPresente === 5 ? "bg-green-100 text-green-700" :
+                        diasPresente === 6 ? "bg-green-100 text-green-700" :
                         diasPresente === 0 ? "bg-gray-100 text-gray-500" :
                                              "bg-yellow-100 text-yellow-700"
                       }`}>
-                        {diasPresente}/5
+                        {diasPresente}/6
                       </span>
                     </td>
                     <td className="text-right px-4 py-3 font-medium text-gray-900">
@@ -279,12 +279,12 @@ export function PersonalClient() {
           {empleados.length > 0 && !loading && (
             <tfoot>
               <tr className="border-t border-gray-200 bg-gray-50">
-                <td className="px-4 py-2 text-xs font-semibold text-gray-600" colSpan={6}>Total semana</td>
+                <td className="px-4 py-2 text-xs font-semibold text-gray-600" colSpan={8}>Total semana</td>
                 <td className="text-right px-4 py-2 text-sm font-bold text-gray-900">
                   {formatCurrency(
                     empleados.reduce((sum, emp) => {
                       const dias = weekDates.filter(d => attendanceMap[`${emp.id}_${toYMD(d)}`]).length;
-                      return sum + emp.salario * (dias / 5);
+                      return sum + emp.salario * (dias / 6);
                     }, 0),
                     "CRC"
                   )}

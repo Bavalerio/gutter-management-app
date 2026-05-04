@@ -33,16 +33,16 @@ function getPreviousWeek(override?: string): WeekRange {
     monday.setHours(0, 0, 0, 0);
   }
 
-  const friday = new Date(monday);
-  friday.setDate(monday.getDate() + 4);
+  const sabado = new Date(monday);
+  sabado.setDate(monday.getDate() + 5);
 
   const fmt = (d: Date) =>
     d.toLocaleDateString("es-CR", { day: "numeric", month: "short" });
 
   return {
     start: monday.toISOString().slice(0, 10),
-    end:   friday.toISOString().slice(0, 10),
-    label: `${fmt(monday)} al ${fmt(friday)} ${friday.getFullYear()}`,
+    end:   sabado.toISOString().slice(0, 10),
+    label: `${fmt(monday)} al ${fmt(sabado)} ${sabado.getFullYear()}`,
   };
 }
 
@@ -110,6 +110,7 @@ export async function GET(req: NextRequest) {
   const [ventasRes, personalRes, asistenciaRes] = await Promise.all([
     sb.from("ventas")
       .select("numero_factura, fecha, cliente_nombre, cliente_tel, pais, moneda, total")
+      .eq("anulada", false)
       .gte("fecha", week.start)
       .lte("fecha", week.end)
       .order("fecha"),
@@ -132,9 +133,9 @@ export async function GET(req: NextRequest) {
   const attMap: Record<string, boolean> = {};
   asistencia.forEach(a => { attMap[`${a.personal_id}_${a.fecha}`] = a.presente; });
 
-  // Week days Mon–Fri
+  // Week days Mon–Sat
   const weekDays: string[] = [];
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 6; i++) {
     const d = new Date(week.start + "T00:00:00");
     d.setDate(d.getDate() + i);
     weekDays.push(d.toISOString().slice(0, 10));
@@ -215,13 +216,14 @@ export async function GET(req: NextRequest) {
     { key: "d3",      width: 14 },
     { key: "d4",      width: 14 },
     { key: "d5",      width: 14 },
+    { key: "d6",      width: 14 },
     { key: "dias",    width: 10 },
     { key: "salario", width: 18 },
   ];
 
   const hdrP = wsP.addRow([
     "Empleado", "Puesto",
-    dayLabels[0], dayLabels[1], dayLabels[2], dayLabels[3], dayLabels[4],
+    dayLabels[0], dayLabels[1], dayLabels[2], dayLabels[3], dayLabels[4], dayLabels[5],
     "Días", "Salario pagado",
   ]);
   styleHeader(hdrP, GREEN);
@@ -230,14 +232,14 @@ export async function GET(req: NextRequest) {
   empleados.forEach((emp, i) => {
     const presencias = weekDays.map(d => attMap[`${emp.id}_${d}`] ?? false);
     const diasPresente = presencias.filter(Boolean).length;
-    const salarioPagado = emp.salario * (diasPresente / 5);
+    const salarioPagado = emp.salario * (diasPresente / 6);
     totalSalarios += salarioPagado;
 
     const row = wsP.addRow([
       emp.nombre,
       emp.puesto,
       ...presencias.map(p => (p ? "✓" : "—")),
-      `${diasPresente}/5`,
+      `${diasPresente}/6`,
       salarioPagado,
     ]);
     styleDataRow(row, i % 2 === 0);
@@ -248,23 +250,23 @@ export async function GET(req: NextRequest) {
       cell.alignment = { horizontal: "center" };
       cell.font = { color: { argb: p ? "FF166534" : "FF9CA3AF" }, bold: p };
     });
-    row.getCell(8).alignment = { horizontal: "center" };
-    row.getCell(9).numFmt = "₡#,##0.00";
-    row.getCell(9).alignment = { horizontal: "right" };
+    row.getCell(9).alignment = { horizontal: "center" };
+    row.getCell(10).numFmt = "₡#,##0.00";
+    row.getCell(10).alignment = { horizontal: "right" };
   });
 
   if (empleados.length === 0) {
-    const r = wsP.addRow(["Sin empleados registrados", "", "", "", "", "", "", "", ""]);
-    wsP.mergeCells(`A${r.number}:I${r.number}`);
+    const r = wsP.addRow(["Sin empleados registrados", "", "", "", "", "", "", "", "", ""]);
+    wsP.mergeCells(`A${r.number}:J${r.number}`);
   }
 
   const totalRow = wsP.addRow([
-    "", "TOTAL SALARIOS", "", "", "", "", "", "",
+    "", "TOTAL SALARIOS", "", "", "", "", "", "", "",
     totalSalarios,
   ]);
   styleTotalRow(totalRow);
-  totalRow.getCell(9).numFmt = "₡#,##0.00";
-  totalRow.getCell(9).alignment = { horizontal: "right" };
+  totalRow.getCell(10).numFmt = "₡#,##0.00";
+  totalRow.getCell(10).alignment = { horizontal: "right" };
   totalRow.getCell(2).font = { bold: true };
 
   // ────────────────────────────────────────────────────────────────────────────

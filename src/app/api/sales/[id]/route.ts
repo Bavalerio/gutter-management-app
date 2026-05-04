@@ -1,17 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { editSaleHeader, editItemPrice } from "@/modules/sales";
+import { editSaleHeader, editItemPrice, anularVenta } from "@/modules/sales";
 import type { UpdateSaleHeaderInput } from "@/modules/sales";
-
-async function requireAuth() {
-  const sb = await getSupabaseServerClient();
-  const { data: { user } } = await sb.auth.getUser();
-  return user;
-}
+import { requireAuth } from "@/lib/require-auth";
 
 type PatchBody =
   | { type: "header"; changes: UpdateSaleHeaderInput; motivo?: string }
-  | { type: "item_price"; item_id: string; new_price: number; motivo: string };
+  | { type: "item_price"; item_id: string; new_price: number; motivo: string }
+  | { type: "void"; motivo: string };
 
 export async function PATCH(
   req: NextRequest,
@@ -25,15 +20,17 @@ export async function PATCH(
 
   try {
     if (body.type === "header") {
-      if (!body.motivo?.trim() && Object.keys(body.changes).length > 0) {
-        // motivo is optional for header edits but recommended
-      }
       await editSaleHeader(ventaId, body.changes, user.id, body.motivo);
     } else if (body.type === "item_price") {
       if (!body.motivo?.trim()) {
         return NextResponse.json({ error: "El motivo es obligatorio al cambiar un precio." }, { status: 400 });
       }
       await editItemPrice(body.item_id, ventaId, body.new_price, user.id, body.motivo);
+    } else if (body.type === "void") {
+      if (!body.motivo?.trim()) {
+        return NextResponse.json({ error: "El motivo es obligatorio para anular una factura." }, { status: 400 });
+      }
+      await anularVenta(ventaId, user.id, body.motivo);
     } else {
       return NextResponse.json({ error: "Tipo de edición no válido" }, { status: 400 });
     }

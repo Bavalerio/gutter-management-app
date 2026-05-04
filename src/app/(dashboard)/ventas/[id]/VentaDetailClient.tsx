@@ -2,18 +2,34 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, X, Check, ChevronDown, ChevronUp } from "lucide-react";
+import { Pencil, X, Check, ChevronDown, ChevronUp, Plus, Ban } from "lucide-react";
 import { toast } from "sonner";
 import { formatCurrency, formatDate, paisLabel } from "@/lib/utils";
 import type { Venta, VentaItem, VentaAuditLog } from "@/modules/sales";
 
-// ── Campo label map ───────────────────────────────────────────────────────────
+// ── Constants ─────────────────────────────────────────────────────────────────
 const CAMPO_LABELS: Record<string, string> = {
-  cliente_nombre: "Nombre cliente",
-  cliente_tel: "Teléfono",
-  notas: "Notas",
-  item_precio_unitario: "Precio unitario (artículo)",
+  cliente_nombre:      "Nombre cliente",
+  cliente_tel:         "Teléfono",
+  notas:               "Notas",
+  item_precio_unitario: "Precio unitario",
+  item_agregado:       "Línea agregada",
+  anulada:             "Factura anulada",
 };
+
+const ITEM_TYPES = [
+  { value: "servicio",     label: "Servicio" },
+  { value: "soldadura",    label: "Soldadura" },
+  { value: "remodelacion", label: "Remodelación" },
+  { value: "lamina",       label: "Lámina" },
+  { value: "canoa",        label: "Canoa" },
+  { value: "bajante",      label: "Bajante" },
+  { value: "cumbrera",     label: "Cumbrera" },
+  { value: "cono",         label: "Cono" },
+  { value: "tornillo",     label: "Tornillo" },
+  { value: "duretane",     label: "Duretane" },
+  { value: "otro_material", label: "Otro material" },
+];
 
 // ── Motivo modal ──────────────────────────────────────────────────────────────
 function MotivoModal({ onConfirm, onCancel }: { onConfirm: (m: string) => void; onCancel: () => void }) {
@@ -55,9 +71,9 @@ interface Props {
 
 export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Props) {
   const router = useRouter();
-  const [venta, setVenta]     = useState(initial);
+  const [venta, setVenta]       = useState(initial);
   const [auditLog, setAuditLog] = useState(initialLog);
-  const [showLog, setShowLog] = useState(false);
+  const [showLog, setShowLog]   = useState(false);
 
   // Header edit state
   const [editingHeader, setEditingHeader] = useState(false);
@@ -69,7 +85,20 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
   // Item price edit state
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [newPrice, setNewPrice]           = useState("");
-  const [pendingItemId, setPendingItemId] = useState<string | null>(null); // waiting for motivo
+  const [pendingItemId, setPendingItemId] = useState<string | null>(null);
+
+  // Add-line state
+  const [showAddLine, setShowAddLine] = useState(false);
+  const [addType, setAddType]         = useState("servicio");
+  const [addDesc, setAddDesc]         = useState("");
+  const [addQty, setAddQty]           = useState("1");
+  const [addPrice, setAddPrice]       = useState("");
+  const [savingLine, setSavingLine]   = useState(false);
+
+  async function reloadVenta() {
+    const res = await fetch(`/api/sales/${venta.id}/detail`);
+    if (res.ok) setVenta(await res.json());
+  }
 
   async function reloadAuditLog() {
     const res = await fetch(`/api/sales/${venta.id}/audit`);
@@ -86,14 +115,19 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
         type: "header",
         changes: {
           cliente_nombre: hCliente.trim() || null,
-          cliente_tel: hTel.trim() || null,
-          notas: hNotas.trim() || null,
+          cliente_tel:    hTel.trim() || null,
+          notas:          hNotas.trim() || null,
         },
       }),
     });
     setSavingHeader(false);
     if (res.ok) {
-      setVenta(v => ({ ...v, cliente_nombre: hCliente.trim() || null, cliente_tel: hTel.trim() || null, notas: hNotas.trim() || null }));
+      setVenta(v => ({
+        ...v,
+        cliente_nombre: hCliente.trim() || null,
+        cliente_tel:    hTel.trim() || null,
+        notas:          hNotas.trim() || null,
+      }));
       setEditingHeader(false);
       toast.success("Datos actualizados");
       reloadAuditLog();
@@ -120,9 +154,7 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
     setEditingItemId(null);
 
     if (res.ok) {
-      // Refresh items from server
-      const ventaRes = await fetch(`/api/sales/${venta.id}/detail`);
-      if (ventaRes.ok) setVenta(await ventaRes.json());
+      await reloadVenta();
       toast.success("Precio actualizado");
       reloadAuditLog();
       router.refresh();
@@ -132,10 +164,60 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
     }
   }
 
+  // ── Add line save ──
+  async function saveAddLine() {
+    const qty   = parseFloat(addQty);
+    const price = parseFloat(addPrice);
+    if (!addDesc.trim())       { toast.error("La descripción es requerida"); return; }
+    if (isNaN(qty)  || qty  <= 0) { toast.error("Cantidad inválida"); return; }
+    if (isNaN(price) || price < 0) { toast.error("Precio inválido"); return; }
+
+    setSavingLine(true);
+    const res = await fetch(`/api/sales/${venta.id}/items`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        item_type: addType,
+        descripcion: addDesc.trim(),
+        cantidad: qty,
+        precio_unitario: price,
+      }),
+    });
+    setSavingLine(false);
+
+    if (res.ok) {
+      await reloadVenta();
+      reloadAuditLog();
+      setShowAddLine(false);
+      setAddDesc(""); setAddQty("1"); setAddPrice(""); setAddType("servicio");
+      toast.success("Línea agregada");
+      router.refresh();
+    } else {
+      const j = await res.json();
+      toast.error(j.error ?? "Error al agregar línea");
+    }
+  }
+
   const items = venta.venta_items ?? [];
 
   return (
     <div className="space-y-5 max-w-2xl">
+
+      {/* ── Anulada banner ── */}
+      {venta.anulada && (
+        <div className="flex items-start gap-3 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
+          <Ban size={18} className="text-red-500 mt-0.5 shrink-0" />
+          <div>
+            <p className="text-sm font-semibold text-red-700">Factura anulada</p>
+            {venta.anulada_at && (
+              <p className="text-xs text-red-500 mt-0.5">
+                {new Date(venta.anulada_at).toLocaleString("es-CR")}
+                {venta.anulada_motivo && ` — ${venta.anulada_motivo}`}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ── Header card ── */}
       <div className="card p-5 space-y-4">
@@ -144,31 +226,33 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
             <span className="font-mono font-bold text-primary-600 text-lg">{venta.numero_factura}</span>
             <span className="text-gray-400 text-sm ml-3">{formatDate(venta.fecha)}</span>
           </div>
-          {!editingHeader ? (
-            <button onClick={() => setEditingHeader(true)} className="btn-secondary flex items-center gap-1.5 text-sm py-1.5">
-              <Pencil size={13} /> Editar datos
-            </button>
-          ) : (
-            <div className="flex gap-2">
-              <button onClick={() => setEditingHeader(false)} className="btn-secondary p-1.5"><X size={14} /></button>
-              <button onClick={saveHeader} disabled={savingHeader} className="btn-primary flex items-center gap-1 text-sm py-1.5 px-3">
-                <Check size={13} /> {savingHeader ? "Guardando..." : "Guardar"}
+          {!venta.anulada && (
+            !editingHeader ? (
+              <button onClick={() => setEditingHeader(true)} className="btn-secondary flex items-center gap-1.5 text-sm py-1.5">
+                <Pencil size={13} /> Editar datos
               </button>
-            </div>
+            ) : (
+              <div className="flex gap-2">
+                <button onClick={() => setEditingHeader(false)} className="btn-secondary p-1.5"><X size={14} /></button>
+                <button onClick={saveHeader} disabled={savingHeader} className="btn-primary flex items-center gap-1 text-sm py-1.5 px-3">
+                  <Check size={13} /> {savingHeader ? "Guardando..." : "Guardar"}
+                </button>
+              </div>
+            )
           )}
         </div>
 
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div>
             <label className="label">Cliente</label>
-            {editingHeader
+            {editingHeader && !venta.anulada
               ? <input className="input" value={hCliente} onChange={e => setHCliente(e.target.value)} placeholder="Nombre del cliente" />
               : <p className="py-1 text-gray-700">{venta.cliente_nombre ?? <span className="text-gray-400">—</span>}</p>
             }
           </div>
           <div>
             <label className="label">Teléfono</label>
-            {editingHeader
+            {editingHeader && !venta.anulada
               ? <input className="input" value={hTel} onChange={e => setHTel(e.target.value)} placeholder="8888-0000" />
               : <p className="py-1 text-gray-700">{venta.cliente_tel ?? <span className="text-gray-400">—</span>}</p>
             }
@@ -183,7 +267,7 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
           </div>
           <div className="col-span-2">
             <label className="label">Notas</label>
-            {editingHeader
+            {editingHeader && !venta.anulada
               ? <textarea className="input h-16 resize-none" value={hNotas} onChange={e => setHNotas(e.target.value)} />
               : <p className="py-1 text-gray-700">{venta.notas ?? <span className="text-gray-400">—</span>}</p>
             }
@@ -193,9 +277,21 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
 
       {/* ── Items table ── */}
       <div className="card overflow-hidden">
-        <div className="px-4 py-3 border-b border-gray-100">
-          <h2 className="text-sm font-medium text-gray-700">Artículos</h2>
-          <p className="text-xs text-gray-400 mt-0.5">Haz clic en un precio para editarlo. Requiere motivo.</p>
+        <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+          <div>
+            <h2 className="text-sm font-medium text-gray-700">Artículos</h2>
+            {!venta.anulada && (
+              <p className="text-xs text-gray-400 mt-0.5">Haz clic en un precio para editarlo. Requiere motivo.</p>
+            )}
+          </div>
+          {!venta.anulada && (
+            <button
+              onClick={() => setShowAddLine(v => !v)}
+              className="btn-secondary flex items-center gap-1.5 text-xs py-1.5"
+            >
+              <Plus size={12} /> Agregar línea
+            </button>
+          )}
         </div>
         <table className="w-full text-sm">
           <thead>
@@ -212,7 +308,7 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
                 <td className="px-4 py-3 text-gray-800">{item.descripcion}</td>
                 <td className="px-3 py-3 text-right text-gray-600">{item.cantidad}</td>
                 <td className="px-3 py-3 text-right">
-                  {editingItemId === item.id ? (
+                  {!venta.anulada && editingItemId === item.id ? (
                     <div className="flex items-center gap-1 justify-end">
                       <input
                         type="number" min="0" step="0.01"
@@ -225,13 +321,19 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
                       <button onClick={() => setEditingItemId(null)} className="p-1 text-gray-400 hover:text-gray-600"><X size={14} /></button>
                     </div>
                   ) : (
-                    <button
-                      onClick={() => { setEditingItemId(item.id); setNewPrice(String(item.precio_unitario)); }}
-                      className="text-right font-medium text-gray-800 hover:text-primary-600 hover:underline transition-colors"
-                      title="Clic para editar precio"
-                    >
-                      {formatCurrency(item.precio_unitario, venta.moneda)}
-                    </button>
+                    !venta.anulada ? (
+                      <button
+                        onClick={() => { setEditingItemId(item.id); setNewPrice(String(item.precio_unitario)); }}
+                        className="text-right font-medium text-gray-800 hover:text-primary-600 hover:underline transition-colors"
+                        title="Clic para editar precio"
+                      >
+                        {formatCurrency(item.precio_unitario, venta.moneda)}
+                      </button>
+                    ) : (
+                      <span className="font-medium text-gray-800">
+                        {formatCurrency(item.precio_unitario, venta.moneda)}
+                      </span>
+                    )
                   )}
                 </td>
                 <td className="px-4 py-3 text-right font-medium text-gray-900">
@@ -239,6 +341,68 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
                 </td>
               </tr>
             ))}
+
+            {/* ── Add-line form row ── */}
+            {showAddLine && !venta.anulada && (
+              <tr className="border-b border-blue-100 bg-blue-50/40">
+                <td className="px-3 py-2">
+                  <div className="flex gap-1.5">
+                    <select
+                      className="input text-xs py-1 w-32"
+                      value={addType}
+                      onChange={e => setAddType(e.target.value)}
+                    >
+                      {ITEM_TYPES.map(t => (
+                        <option key={t.value} value={t.value}>{t.label}</option>
+                      ))}
+                    </select>
+                    <input
+                      className="input text-xs py-1 flex-1"
+                      placeholder="Descripción"
+                      value={addDesc}
+                      onChange={e => setAddDesc(e.target.value)}
+                    />
+                  </div>
+                </td>
+                <td className="px-3 py-2">
+                  <input
+                    type="number" min="0.01" step="0.01"
+                    className="input text-xs py-1 w-20 text-right"
+                    placeholder="1"
+                    value={addQty}
+                    onChange={e => setAddQty(e.target.value)}
+                  />
+                </td>
+                <td className="px-3 py-2">
+                  <input
+                    type="number" min="0" step="0.01"
+                    className="input text-xs py-1 w-28 text-right"
+                    placeholder="0.00"
+                    value={addPrice}
+                    onChange={e => setAddPrice(e.target.value)}
+                  />
+                </td>
+                <td className="px-3 py-2 text-right">
+                  <div className="flex items-center gap-1 justify-end">
+                    <button
+                      onClick={saveAddLine}
+                      disabled={savingLine}
+                      className="p-1.5 text-green-600 hover:text-green-700 disabled:opacity-50"
+                      title="Guardar línea"
+                    >
+                      <Check size={15} />
+                    </button>
+                    <button
+                      onClick={() => { setShowAddLine(false); setAddDesc(""); setAddQty("1"); setAddPrice(""); }}
+                      className="p-1.5 text-gray-400 hover:text-gray-600"
+                      title="Cancelar"
+                    >
+                      <X size={15} />
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            )}
           </tbody>
           <tfoot>
             <tr className="bg-gray-50 border-t border-gray-200">
@@ -257,7 +421,12 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
           onClick={() => setShowLog(v => !v)}
           className="w-full flex items-center justify-between px-4 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
         >
-          <span>Historial de cambios {auditLog.length > 0 && <span className="ml-1 text-xs bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded-full">{auditLog.length}</span>}</span>
+          <span>
+            Historial de cambios
+            {auditLog.length > 0 && (
+              <span className="ml-1 text-xs bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded-full">{auditLog.length}</span>
+            )}
+          </span>
           {showLog ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
         </button>
 
@@ -279,9 +448,15 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
                   <div className="text-xs text-gray-500 space-y-0.5">
                     <div>
                       <span className="font-medium">{CAMPO_LABELS[log.campo] ?? log.campo}:</span>{" "}
-                      <span className="line-through text-red-500">{log.valor_anterior ?? "—"}</span>
-                      {" → "}
-                      <span className="text-green-600">{log.valor_nuevo ?? "—"}</span>
+                      {log.campo === "item_agregado" || log.campo === "anulada" ? (
+                        <span className="text-gray-700">{log.valor_nuevo ?? "—"}</span>
+                      ) : (
+                        <>
+                          <span className="line-through text-red-500">{log.valor_anterior ?? "—"}</span>
+                          {" → "}
+                          <span className="text-green-600">{log.valor_nuevo ?? "—"}</span>
+                        </>
+                      )}
                     </div>
                     {log.motivo && (
                       <div className="text-gray-400 italic">Motivo: {log.motivo}</div>

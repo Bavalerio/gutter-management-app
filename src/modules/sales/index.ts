@@ -1,6 +1,6 @@
 // PUBLIC INTERFACE — only import from this file
 export type {
-  Venta, VentaItem, CreateVentaInput, CreateVentaItemInput,
+  Venta, VentaItem, CreateVentaInput, CreateVentaItemInput, AddVentaItemInput,
   UpdateSaleHeaderInput, VentaAuditLog,
   SaleFilters, SalesSummary, Moneda, Pais,
 } from "./types";
@@ -8,15 +8,18 @@ export type {
 import {
   fetchSales, fetchSaleById, insertSaleAtomic, fetchSalesSummary,
   updateSaleHeader, updateItemPrice, fetchAuditLog,
+  voidSale, addVentaItem,
 } from "./queries";
 import type { CreateVentaInput, SaleFilters } from "./types";
 
-export const getSales      = (filters?: SaleFilters) => fetchSales(filters);
-export const getSaleById   = (id: string) => fetchSaleById(id);
+export const getSales        = (filters?: SaleFilters) => fetchSales(filters);
+export const getSaleById     = (id: string) => fetchSaleById(id);
 export const getSalesSummary = fetchSalesSummary;
-export const getAuditLog   = (ventaId: string) => fetchAuditLog(ventaId);
-export const editSaleHeader = updateSaleHeader;
-export const editItemPrice  = updateItemPrice;
+export const getAuditLog     = (ventaId: string) => fetchAuditLog(ventaId);
+export const editSaleHeader  = updateSaleHeader;
+export const editItemPrice   = updateItemPrice;
+export const anularVenta     = voidSale;
+export const agregarLinea    = addVentaItem;
 
 export async function createSale(input: CreateVentaInput): Promise<string> {
   if (!input.items || input.items.length === 0) {
