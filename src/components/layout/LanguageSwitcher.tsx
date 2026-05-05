@@ -1,11 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useLocale } from "next-intl";
 
 export function LanguageSwitcher() {
   const locale = useLocale();
-  const router = useRouter();
 
   async function toggle() {
     const next = locale === "es" ? "en" : "es";
@@ -14,7 +12,7 @@ export function LanguageSwitcher() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ locale: next }),
     });
-    router.refresh();
+    window.location.reload();
   }
 
   return (

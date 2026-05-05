@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import { getTransactions, getFinanceSummary } from "@/modules/finance";
 import type { FinanceFilters } from "@/modules/finance";
 import { getCurrentUser } from "@/modules/auth";
+import { getTranslations } from "next-intl/server";
 import { TopBar } from "@/components/layout/TopBar";
 import { BalanceCards } from "@/components/finance/BalanceCard";
 import { FinanzasClient } from "./FinanzasClient";
@@ -19,6 +20,7 @@ interface Props {
 
 export default async function FinanzasPage({ searchParams }: Props) {
   const sp = await searchParams;
+  const t = await getTranslations("finanzas");
 
   const filters: FinanceFilters = {
     desde:  sp.desde || undefined,
@@ -36,7 +38,7 @@ export default async function FinanzasPage({ searchParams }: Props) {
 
   return (
     <div>
-      <TopBar title="Finanzas" />
+      <TopBar title={t("title")} />
       <BalanceCards summary={summary} />
       <FinanzasClient transactions={transactions} userId={user.id} filters={filters} />
     </div>

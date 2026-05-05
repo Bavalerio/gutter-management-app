@@ -4,18 +4,13 @@ import { useState } from "react";
 import Link from "next/link";
 import { FileDown } from "lucide-react";
 import { toast } from "sonner";
+import { useTranslations } from "next-intl";
 import type { Contrato, ContratoEstado } from "@/modules/contratos";
 
 const ESTADO_COLORS: Record<ContratoEstado, string> = {
-  borrador: "text-yellow-700 bg-yellow-50 border-yellow-200",
-  firmado:  "text-green-700 bg-green-50 border-green-200",
+  borrador:  "text-yellow-700 bg-yellow-50 border-yellow-200",
+  firmado:   "text-green-700 bg-green-50 border-green-200",
   cancelado: "text-red-600 bg-red-50 border-red-200",
-};
-
-const ESTADO_LABELS: Record<ContratoEstado, string> = {
-  borrador:  "Borrador",
-  firmado:   "Firmado",
-  cancelado: "Cancelado",
 };
 
 function formatMoney(amount: number, moneda: string) {
@@ -24,6 +19,8 @@ function formatMoney(amount: number, moneda: string) {
 }
 
 export function ContratosClient({ contratos: initial }: { contratos: Contrato[] }) {
+  const t = useTranslations("contratos");
+  const tc = useTranslations("common");
   const [contratos, setContratos] = useState(initial);
   const [saving, setSaving] = useState<string | null>(null);
 
@@ -46,7 +43,10 @@ export function ContratosClient({ contratos: initial }: { contratos: Contrato[] 
   if (contratos.length === 0) {
     return (
       <div className="card p-12 text-center text-gray-400 text-sm">
-        No hay contratos. <Link href="/contratos/nuevo" className="text-primary-600 underline">Crear el primero</Link>
+        {t("sinContratos")}{" "}
+        <Link href="/contratos/nuevo" className="text-primary-600 underline">
+          {t("crearPrimero")}
+        </Link>
       </div>
     );
   }
@@ -57,7 +57,7 @@ export function ContratosClient({ contratos: initial }: { contratos: Contrato[] 
         <table className="w-full text-sm">
           <thead>
             <tr>
-              {["N.°", "Cliente", "Descripción", "Monto", "Estado", ""].map(h => (
+              {[t("numero"), tc("cliente"), tc("descripcion"), tc("monto"), tc("estado"), ""].map(h => (
                 <th key={h} className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide bg-gray-50 border-b border-gray-200">
                   {h}
                 </th>
@@ -83,8 +83,8 @@ export function ContratosClient({ contratos: initial }: { contratos: Contrato[] 
                     disabled={saving === c.id}
                     onChange={e => changeEstado(c.id, e.target.value as ContratoEstado)}
                   >
-                    {(Object.keys(ESTADO_LABELS) as ContratoEstado[]).map(e => (
-                      <option key={e} value={e}>{ESTADO_LABELS[e]}</option>
+                    {(["borrador", "firmado", "cancelado"] as ContratoEstado[]).map(e => (
+                      <option key={e} value={e}>{t(`estados.${e}`)}</option>
                     ))}
                   </select>
                 </td>
@@ -93,7 +93,7 @@ export function ContratosClient({ contratos: initial }: { contratos: Contrato[] 
                     href={`/api/contratos/${c.id}/pdf`}
                     download
                     className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-primary-600 transition-colors"
-                    title="Descargar PDF"
+                    title={tc("descargar")}
                   >
                     <FileDown size={14} /> PDF
                   </a>

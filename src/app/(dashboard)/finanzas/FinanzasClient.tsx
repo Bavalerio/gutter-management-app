@@ -4,12 +4,15 @@ import { useState, useTransition } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { Plus, X, Search } from "lucide-react";
 import { toast } from "sonner";
+import { useTranslations } from "next-intl";
 import { formatCurrency, formatDate, paisLabel, cn } from "@/lib/utils";
 import type { Transaction, FinanceFilters } from "@/modules/finance";
 import type { Moneda, Pais } from "@/modules/sales";
 
 // ── Filter bar ────────────────────────────────────────────────────────────────
 function FilterBar({ filters }: { filters: FinanceFilters }) {
+  const t = useTranslations("finanzas");
+  const tc = useTranslations("common");
   const router = useRouter();
   const pathname = usePathname();
   const [, startTransition] = useTransition();
@@ -41,47 +44,47 @@ function FilterBar({ filters }: { filters: FinanceFilters }) {
   return (
     <div className="card p-3 mb-4 flex flex-wrap gap-2 items-end">
       <div className="flex flex-col gap-1">
-        <label className="text-xs text-gray-500 font-medium">Desde</label>
+        <label className="text-xs text-gray-500 font-medium">{tc("desde")}</label>
         <input type="date" className="input text-sm h-9 px-2" value={desde}
           onChange={e => setDesde(e.target.value)} onBlur={() => apply({ desde })} />
       </div>
       <div className="flex flex-col gap-1">
-        <label className="text-xs text-gray-500 font-medium">Hasta</label>
+        <label className="text-xs text-gray-500 font-medium">{tc("hasta")}</label>
         <input type="date" className="input text-sm h-9 px-2" value={hasta}
           onChange={e => setHasta(e.target.value)} onBlur={() => apply({ hasta })} />
       </div>
       <div className="flex flex-col gap-1">
-        <label className="text-xs text-gray-500 font-medium">Tipo</label>
+        <label className="text-xs text-gray-500 font-medium">{tc("tipo")}</label>
         <select className="input text-sm h-9 px-2" value={tipo}
           onChange={e => { setTipo(e.target.value); apply({ tipo: e.target.value }); }}>
-          <option value="">Todos</option>
-          <option value="ingreso">Ingreso</option>
-          <option value="egreso">Egreso</option>
+          <option value="">{tc("todos")}</option>
+          <option value="ingreso">{t("ingreso")}</option>
+          <option value="egreso">{t("egreso")}</option>
         </select>
       </div>
       <div className="flex flex-col gap-1">
-        <label className="text-xs text-gray-500 font-medium">País</label>
+        <label className="text-xs text-gray-500 font-medium">{tc("pais")}</label>
         <select className="input text-sm h-9 px-2" value={pais}
           onChange={e => { setPais(e.target.value); apply({ pais: e.target.value }); }}>
-          <option value="">Todos</option>
-          <option value="CR">Costa Rica</option>
-          <option value="PA">Panamá</option>
+          <option value="">{tc("todos")}</option>
+          <option value="CR">{tc("costaRica")}</option>
+          <option value="PA">{tc("panama")}</option>
         </select>
       </div>
       <div className="flex flex-col gap-1 flex-1 min-w-[140px]">
-        <label className="text-xs text-gray-500 font-medium">Buscar</label>
+        <label className="text-xs text-gray-500 font-medium">{tc("buscarLabel")}</label>
         <div className="relative">
           <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input type="text" className="input text-sm h-9 pl-7 pr-2" placeholder="Descripción…"
+          <input type="text" className="input text-sm h-9 pl-7 pr-2" placeholder={tc("buscar")}
             value={q} onChange={e => setQ(e.target.value)}
             onKeyDown={e => e.key === "Enter" && apply({ q })} />
         </div>
       </div>
       <div className="flex gap-2 items-end">
-        <button onClick={() => apply()} className="btn-primary h-9 px-3 text-sm">Filtrar</button>
+        <button onClick={() => apply()} className="btn-primary h-9 px-3 text-sm">{tc("filtrar")}</button>
         {hasFilters && (
           <button onClick={clear} className="btn-secondary h-9 px-3 text-sm flex items-center gap-1">
-            <X size={14} /> Limpiar
+            <X size={14} /> {tc("limpiar")}
           </button>
         )}
       </div>
@@ -96,6 +99,8 @@ interface Props {
 }
 
 export function FinanzasClient({ transactions, userId, filters }: Props) {
+  const t = useTranslations("finanzas");
+  const tc = useTranslations("common");
   const router = useRouter();
   const [showModal, setShowModal] = useState(false);
 
@@ -106,13 +111,13 @@ export function FinanzasClient({ transactions, userId, filters }: Props) {
       <FilterBar filters={filters} />
       <div className="flex justify-end mb-4">
         <button onClick={() => setShowModal(true)} className="btn-primary flex items-center gap-2 text-sm">
-          <Plus size={16} /> Registrar movimiento
+          <Plus size={16} /> {t("registrarMovimiento")}
         </button>
       </div>
 
       {transactions.length === 0 ? (
         <div className="card p-12 text-center text-gray-400 text-sm">
-          No hay transacciones registradas.
+          {t("sinTransacciones")}
         </div>
       ) : (
         <div className="card overflow-hidden">
@@ -120,7 +125,7 @@ export function FinanzasClient({ transactions, userId, filters }: Props) {
             <table className="w-full text-sm">
               <thead>
                 <tr>
-                  {["Fecha", "Tipo", "Descripción", "Categoría", "País", "Monto"].map(h => (
+                  {[tc("fecha"), tc("tipo"), tc("descripcion"), t("categoria"), tc("pais"), tc("monto")].map(h => (
                     <th key={h} className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide bg-gray-50 border-b border-gray-200">{h}</th>
                   ))}
                 </tr>
@@ -131,7 +136,7 @@ export function FinanzasClient({ transactions, userId, filters }: Props) {
                     <td className="px-4 py-3 text-gray-600">{formatDate(tx.fecha)}</td>
                     <td className="px-4 py-3">
                       <span className={tx.tipo === "ingreso" ? "badge-success" : "badge-danger"}>
-                        {tx.tipo}
+                        {tx.tipo === "ingreso" ? t("ingreso") : t("egreso")}
                       </span>
                     </td>
                     <td className="px-4 py-3">{tx.descripcion}</td>
@@ -156,6 +161,8 @@ export function FinanzasClient({ transactions, userId, filters }: Props) {
 }
 
 function TransactionModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const t = useTranslations("finanzas");
+  const tc = useTranslations("common");
   const [saving, setSaving] = useState(false);
   const [tipo, setTipo] = useState<"ingreso" | "egreso">("egreso");
   const [monto, setMonto] = useState("");
@@ -193,60 +200,60 @@ function TransactionModal({ onClose, onSaved }: { onClose: () => void; onSaved: 
     <div className="fixed inset-0 bg-black/40 flex items-end md:items-center justify-center z-[60] p-4 pb-20 md:pb-4">
       <div className="card w-full max-w-sm p-6 max-h-[80vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="font-semibold text-gray-900">Registrar movimiento</h2>
+          <h2 className="font-semibold text-gray-900">{t("registrarMovimiento")}</h2>
           <button onClick={onClose}><X size={18} className="text-gray-400" /></button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="label">Tipo</label>
+            <label className="label">{tc("tipo")}</label>
             <div className="flex gap-2">
-              {(["egreso", "ingreso"] as const).map(t => (
+              {(["egreso", "ingreso"] as const).map(tp => (
                 <button
-                  key={t}
+                  key={tp}
                   type="button"
-                  onClick={() => setTipo(t)}
+                  onClick={() => setTipo(tp)}
                   className={cn(
                     "flex-1 py-2 rounded-lg border text-sm font-medium transition-colors",
-                    tipo === t
-                      ? t === "egreso" ? "bg-red-50 border-red-300 text-red-700" : "bg-green-50 border-green-300 text-green-700"
+                    tipo === tp
+                      ? tp === "egreso" ? "bg-red-50 border-red-300 text-red-700" : "bg-green-50 border-green-300 text-green-700"
                       : "border-gray-200 text-gray-500"
                   )}
                 >
-                  {t === "egreso" ? "Egreso" : "Ingreso"}
+                  {tp === "egreso" ? t("egreso") : t("ingreso")}
                 </button>
               ))}
             </div>
           </div>
 
           <div>
-            <label className="label">Monto</label>
+            <label className="label">{tc("monto")}</label>
             <input type="number" step="0.01" min="0.01" className="input" value={monto} onChange={e => setMonto(e.target.value)} required />
           </div>
 
           <div>
-            <label className="label">Descripción</label>
+            <label className="label">{tc("descripcion")}</label>
             <input className="input" value={descripcion} onChange={e => setDescripcion(e.target.value)} placeholder="Compra de tornillos…" required />
           </div>
 
           <div>
-            <label className="label">Categoría</label>
+            <label className="label">{t("categoria")}</label>
             <select className="input" value={categoria} onChange={e => setCategoria(e.target.value)}>
-              <option value="">Sin categoría</option>
+              <option value="">{t("sinCategoria")}</option>
               {categorias.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="label">País</label>
+              <label className="label">{tc("pais")}</label>
               <select className="input" value={pais} onChange={e => setPais(e.target.value as Pais)}>
-                <option value="CR">Costa Rica</option>
-                <option value="PA">Panamá</option>
+                <option value="CR">{tc("costaRica")}</option>
+                <option value="PA">{tc("panama")}</option>
               </select>
             </div>
             <div>
-              <label className="label">Moneda</label>
+              <label className="label">{tc("moneda")}</label>
               <select className="input" value={moneda} onChange={e => setMoneda(e.target.value as Moneda)}>
                 <option value="CRC">₡ CRC</option>
                 <option value="USD">$ USD</option>
@@ -255,9 +262,9 @@ function TransactionModal({ onClose, onSaved }: { onClose: () => void; onSaved: 
           </div>
 
           <div className="flex gap-2 pt-2">
-            <button type="button" onClick={onClose} className="btn-secondary flex-1">Cancelar</button>
+            <button type="button" onClick={onClose} className="btn-secondary flex-1">{tc("cancelar")}</button>
             <button type="submit" className="btn-primary flex-1" disabled={saving}>
-              {saving ? "Guardando..." : "Registrar"}
+              {saving ? tc("guardando") : t("registrar")}
             </button>
           </div>
         </form>

@@ -6,6 +6,7 @@
     "finanzas": "Finance",
     "personal": "Staff",
     "contratos": "Contracts",
+    "clientes": "Clients",
     "configuracion": "Settings",
     "salir": "Log out"
   },
@@ -32,12 +33,15 @@
     "descripcion": "Description",
     "monto": "Amount",
     "buscar": "Search…",
+    "buscarLabel": "Search",
     "desde": "From",
     "hasta": "To",
     "filtrar": "Filter",
     "limpiar": "Clear",
     "costaRica": "Costa Rica",
-    "panama": "Panama"
+    "panama": "Panama",
+    "todos": "All",
+    "tipo": "Type"
   },
   "ventas": {
     "title": "Sales",
@@ -46,6 +50,9 @@
     "proforma": "Proforma",
     "tipo": "Type",
     "numeroFactura": "Invoice #",
+    "clienteOFactura": "Client or invoice…",
+    "anular": "Void",
+    "sinVentasFiltros": "No sales match the filters.",
     "estados": {
       "pendiente": "Pending",
       "pagada": "Paid",
@@ -61,13 +68,27 @@
   },
   "inventario": {
     "title": "Inventory",
-    "buscarInventario": "Search inventory…"
+    "buscarInventario": "Search inventory…",
+    "laminas": "Sheets",
+    "canoas": "Gutters",
+    "bajantes": "Downspouts",
+    "cumbreras": "Ridges",
+    "conos": "Cones",
+    "tornillos": "Screws",
+    "duretanes": "Sealants",
+    "herramientas": "Tools",
+    "otros": "Others"
   },
   "finanzas": {
     "title": "Finance",
     "ingreso": "Income",
     "egreso": "Expense",
-    "balance": "Balance"
+    "balance": "Balance",
+    "sinTransacciones": "No transactions recorded.",
+    "registrarMovimiento": "Record transaction",
+    "categoria": "Category",
+    "sinCategoria": "No category",
+    "registrar": "Record"
   },
   "personal": {
     "title": "Staff",
@@ -76,11 +97,35 @@
   "contratos": {
     "title": "Contracts",
     "nuevo": "New contract",
+    "numero": "No.",
+    "sinContratos": "No contracts recorded.",
+    "crearPrimero": "Create the first one",
     "estados": {
       "borrador": "Draft",
       "firmado": "Signed",
       "cancelado": "Cancelled"
     }
+  },
+  "clientes": {
+    "title": "Clients",
+    "nuevo": "New client",
+    "email": "Email",
+    "idTipo": "ID type",
+    "idNumero": "ID number",
+    "cedula": "National ID",
+    "ruc": "RUC",
+    "pasaporte": "Passport",
+    "activo": "Active",
+    "inactivo": "Inactive",
+    "sinClientes": "No clients registered.",
+    "buscarCliente": "Search client…",
+    "seleccionarCliente": "Select client",
+    "clienteNuevo": "New client (unregistered)",
+    "clienteGuardado": "Client saved",
+    "errorGuardar": "Error saving client",
+    "desactivado": "Client deactivated",
+    "errorDesactivar": "Error deactivating client",
+    "sinNombre": "No name"
   },
   "configuracion": {
     "title": "Settings",

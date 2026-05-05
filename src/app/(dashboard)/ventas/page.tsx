@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import Link from "next/link";
 import { Plus } from "lucide-react";
+import { getTranslations } from "next-intl/server";
 import { getSales } from "@/modules/sales";
 import type { SaleFilters, VentaEstado, Pais } from "@/modules/sales";
 import { TopBar } from "@/components/layout/TopBar";
@@ -19,6 +20,7 @@ interface Props {
 
 export default async function VentasPage({ searchParams }: Props) {
   const sp = await searchParams;
+  const t = await getTranslations("ventas");
 
   const filters: SaleFilters = {
     desde:  sp.desde  || undefined,
@@ -33,10 +35,10 @@ export default async function VentasPage({ searchParams }: Props) {
   return (
     <div>
       <TopBar
-        title="Ventas"
+        title={t("title")}
         action={
           <Link href="/ventas/nueva" className="btn-primary flex items-center gap-2 text-sm">
-            <Plus size={16} /> Nueva venta
+            <Plus size={16} /> {t("nueva")}
           </Link>
         }
       />

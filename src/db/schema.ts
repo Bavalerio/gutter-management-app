@@ -127,6 +127,22 @@ export const otrosMateriales = pgTable("otros_materiales", {
   updated_at:       timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+// ── Clientes ──────────────────────────────────────────────────────────────────
+export const clientes = pgTable("clientes", {
+  id:         uuid("id").primaryKey().defaultRandom(),
+  nombre:     text("nombre").notNull(),
+  telefono:   text("telefono"),
+  email:      text("email"),
+  pais:       text("pais").notNull().default("CR"),
+  id_tipo:    text("id_tipo"),
+  id_numero:  text("id_numero"),
+  notas:      text("notas"),
+  activo:     boolean("activo").notNull().default(true),
+  created_by: text("created_by").references(() => profiles.id, { onDelete: "set null" }),
+  created_at: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updated_at: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 // ── Sales ─────────────────────────────────────────────────────────────────────
 export const ventas = pgTable("ventas", {
   id:              uuid("id").primaryKey().defaultRandom(),
@@ -141,6 +157,7 @@ export const ventas = pgTable("ventas", {
   notas:           text("notas"),
   estado:          text("estado").notNull().default("pendiente"),
   tipo:            text("tipo").notNull().default("factura"),
+  cliente_id:      uuid("cliente_id").references(() => clientes.id, { onDelete: "set null" }),
   created_by:      text("created_by").references(() => profiles.id, { onDelete: "set null" }),
   created_at:      timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   anulada:         boolean("anulada").notNull().default(false),

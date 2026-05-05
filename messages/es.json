@@ -6,6 +6,7 @@
     "finanzas": "Finanzas",
     "personal": "Personal",
     "contratos": "Contratos",
+    "clientes": "Clientes",
     "configuracion": "Configuración",
     "salir": "Salir"
   },
@@ -32,12 +33,15 @@
     "descripcion": "Descripción",
     "monto": "Monto",
     "buscar": "Buscar…",
+    "buscarLabel": "Buscar",
     "desde": "Desde",
     "hasta": "Hasta",
     "filtrar": "Filtrar",
     "limpiar": "Limpiar",
     "costaRica": "Costa Rica",
-    "panama": "Panamá"
+    "panama": "Panamá",
+    "todos": "Todos",
+    "tipo": "Tipo"
   },
   "ventas": {
     "title": "Ventas",
@@ -46,6 +50,9 @@
     "proforma": "Proforma",
     "tipo": "Tipo",
     "numeroFactura": "N.° Factura",
+    "clienteOFactura": "Cliente o factura…",
+    "anular": "Anular",
+    "sinVentasFiltros": "No hay ventas que coincidan con los filtros.",
     "estados": {
       "pendiente": "Pendiente",
       "pagada": "Pagada",
@@ -61,13 +68,27 @@
   },
   "inventario": {
     "title": "Inventario",
-    "buscarInventario": "Buscar en inventario…"
+    "buscarInventario": "Buscar en inventario…",
+    "laminas": "Láminas",
+    "canoas": "Canoas",
+    "bajantes": "Bajantes",
+    "cumbreras": "Cumbreras",
+    "conos": "Conos",
+    "tornillos": "Tornillos",
+    "duretanes": "Duretanes",
+    "herramientas": "Herramientas",
+    "otros": "Otros"
   },
   "finanzas": {
     "title": "Finanzas",
     "ingreso": "Ingreso",
     "egreso": "Egreso",
-    "balance": "Balance"
+    "balance": "Balance",
+    "sinTransacciones": "No hay transacciones registradas.",
+    "registrarMovimiento": "Registrar movimiento",
+    "categoria": "Categoría",
+    "sinCategoria": "Sin categoría",
+    "registrar": "Registrar"
   },
   "personal": {
     "title": "Personal",
@@ -76,11 +97,35 @@
   "contratos": {
     "title": "Contratos",
     "nuevo": "Nuevo contrato",
+    "numero": "N.°",
+    "sinContratos": "No hay contratos registrados.",
+    "crearPrimero": "Crear el primero",
     "estados": {
       "borrador": "Borrador",
       "firmado": "Firmado",
       "cancelado": "Cancelado"
     }
+  },
+  "clientes": {
+    "title": "Clientes",
+    "nuevo": "Nuevo cliente",
+    "email": "Correo electrónico",
+    "idTipo": "Tipo de documento",
+    "idNumero": "Número de documento",
+    "cedula": "Cédula",
+    "ruc": "RUC",
+    "pasaporte": "Pasaporte",
+    "activo": "Activo",
+    "inactivo": "Inactivo",
+    "sinClientes": "No hay clientes registrados.",
+    "buscarCliente": "Buscar cliente…",
+    "seleccionarCliente": "Seleccionar cliente",
+    "clienteNuevo": "Cliente nuevo (sin registrar)",
+    "clienteGuardado": "Cliente guardado",
+    "errorGuardar": "Error al guardar el cliente",
+    "desactivado": "Cliente desactivado",
+    "errorDesactivar": "Error al desactivar el cliente",
+    "sinNombre": "Sin nombre"
   },
   "configuracion": {
     "title": "Configuración",

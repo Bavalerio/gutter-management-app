@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  LayoutDashboard, Package, ShoppingCart, TrendingUp, Users, FileText, Settings, LogOut
+  LayoutDashboard, Package, ShoppingCart, TrendingUp, Users, FileText, Settings, LogOut, Contact
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useClerk } from "@clerk/nextjs";
@@ -11,13 +11,14 @@ import { useTranslations } from "next-intl";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import type { UserRole } from "@/modules/auth";
 
-type NavKey = "inicio" | "inventario" | "ventas" | "finanzas" | "personal" | "contratos";
+type NavKey = "inicio" | "inventario" | "ventas" | "finanzas" | "personal" | "contratos" | "clientes";
 type NavItem = { href: string; key: NavKey; icon: React.ElementType; adminOnly?: boolean };
 
 const nav: NavItem[] = [
   { href: "/dashboard",  key: "inicio",     icon: LayoutDashboard },
   { href: "/inventario", key: "inventario", icon: Package },
   { href: "/ventas",     key: "ventas",     icon: ShoppingCart },
+  { href: "/clientes",   key: "clientes",   icon: Contact },
   { href: "/finanzas",   key: "finanzas",   icon: TrendingUp, adminOnly: true },
   { href: "/personal",   key: "personal",   icon: Users },
   { href: "/contratos",  key: "contratos",  icon: FileText },

@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useMemo } from "react";
 import { Plus, Pencil, Search, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { cn, estadoColor } from "@/lib/utils";
 import { LowStockBadge } from "@/components/inventory/LowStockBadge";
 import { DeleteButton } from "@/components/inventory/DeleteButton";
@@ -13,16 +14,9 @@ import type {
 } from "@/modules/inventory";
 import { useRouter } from "next/navigation";
 
-const TABS: { key: InventoryItemType; label: string }[] = [
-  { key: "lamina",        label: "Láminas" },
-  { key: "canoa",         label: "Canoas" },
-  { key: "bajante",       label: "Bajantes" },
-  { key: "cumbrera",      label: "Cumbreras" },
-  { key: "cono",          label: "Conos" },
-  { key: "tornillo",      label: "Tornillos" },
-  { key: "duretane",      label: "Duretanes" },
-  { key: "herramienta",   label: "Herramientas" },
-  { key: "otro_material", label: "Otros" },
+const TAB_KEYS: InventoryItemType[] = [
+  "lamina", "canoa", "bajante", "cumbrera", "cono",
+  "tornillo", "duretane", "herramienta", "otro_material",
 ];
 
 interface Props {
@@ -41,10 +35,17 @@ export function InventarioClient({
   initialLaminas, initialTornillos, initialDuretanes, initialHerramientas,
   initialCanoas, initialBajantes, initialCumbreras, initialConos, initialOtros,
 }: Props) {
+  const tInv = useTranslations("inventario");
   const router = useRouter();
   const [tab, setTab] = useState<InventoryItemType>("lamina");
   const [modal, setModal] = useState<{ open: boolean; data?: Record<string, unknown> }>({ open: false });
   const [q, setQ] = useState("");
+
+  const tabLabels: Record<InventoryItemType, string> = {
+    lamina: tInv("laminas"), canoa: tInv("canoas"), bajante: tInv("bajantes"),
+    cumbrera: tInv("cumbreras"), cono: tInv("conos"), tornillo: tInv("tornillos"),
+    duretane: tInv("duretanes"), herramienta: tInv("herramientas"), otro_material: tInv("otros"),
+  };
 
   const refresh = useCallback(() => { router.refresh(); setModal({ open: false }); }, [router]);
   const openEdit = (d: Record<string, unknown>) => setModal({ open: true, data: d });
@@ -83,7 +84,7 @@ export function InventarioClient({
           <input
             type="text"
             className="input text-sm h-9 pl-7 pr-8 w-full"
-            placeholder="Buscar en inventario…"
+            placeholder={tInv("buscarInventario")}
             value={q}
             onChange={e => setQ(e.target.value)}
           />
@@ -98,16 +99,16 @@ export function InventarioClient({
       {/* Tabs — horizontal scroll on mobile */}
       <div className="overflow-x-auto pb-1 mb-6">
         <div className="flex gap-1 bg-gray-100 p-1 rounded-lg w-max min-w-full md:w-fit">
-          {TABS.map(t => (
+          {TAB_KEYS.map(key => (
             <button
-              key={t.key}
-              onClick={() => setTab(t.key)}
+              key={key}
+              onClick={() => setTab(key)}
               className={cn(
                 "px-3 py-1.5 rounded-md text-sm font-medium whitespace-nowrap transition-colors",
-                tab === t.key ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"
+                tab === key ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"
               )}
             >
-              {t.label}
+              {tabLabels[key]}
             </button>
           ))}
         </div>

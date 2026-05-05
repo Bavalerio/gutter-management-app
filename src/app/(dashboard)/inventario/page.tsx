@@ -4,10 +4,12 @@ import {
   getLaminas, getTornillos, getDuretanes, getHerramientas,
   getCanoas, getBajantes, getCumbreras, getConos, getOtrosMateriales,
 } from "@/modules/inventory";
+import { getTranslations } from "next-intl/server";
 import { TopBar } from "@/components/layout/TopBar";
 import { InventarioClient } from "./InventarioClient";
 
 export default async function InventarioPage() {
+  const t = await getTranslations("inventario");
   const [laminas, tornillos, duretanes, herramientas, canoas, bajantes, cumbreras, conos, otros] = await Promise.all([
     getLaminas(), getTornillos(), getDuretanes(), getHerramientas(),
     getCanoas(), getBajantes(), getCumbreras(), getConos(), getOtrosMateriales(),
@@ -15,7 +17,7 @@ export default async function InventarioPage() {
 
   return (
     <div>
-      <TopBar title="Inventario" />
+      <TopBar title={t("title")} />
       <InventarioClient
         initialLaminas={laminas}
         initialTornillos={tornillos}

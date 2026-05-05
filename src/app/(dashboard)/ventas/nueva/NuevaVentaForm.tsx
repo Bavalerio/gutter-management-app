@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { formatCurrency, cn } from "@/lib/utils";
 import type {
@@ -10,6 +10,7 @@ import type {
   Canoa, Bajante, Cumbrera, Cono, OtroMaterial,
 } from "@/modules/inventory";
 import type { CreateVentaItemInput, Moneda, Pais, VentaTipo } from "@/modules/sales";
+import type { Cliente } from "@/modules/clientes";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -61,11 +62,102 @@ function newLineItem(): LineItem {
   return { key: keyCounter++, item_type: "lamina", item_id: "", descripcion: "", cantidad: 1, precio_unitario: 0 };
 }
 
+// ── Customer picker ───────────────────────────────────────────────────────────
+
+function ClientePicker({
+  onSelect,
+}: {
+  onSelect: (c: { nombre: string; telefono: string; id: string }) => void;
+}) {
+  const [q, setQ] = useState("");
+  const [results, setResults] = useState<Cliente[]>([]);
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function onClickOutside(e: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", onClickOutside);
+    return () => document.removeEventListener("mousedown", onClickOutside);
+  }, []);
+
+  function handleChange(value: string) {
+    setQ(value);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    if (!value.trim()) { setResults([]); setOpen(false); return; }
+    timerRef.current = setTimeout(async () => {
+      setLoading(true);
+      const res = await fetch(`/api/clientes?q=${encodeURIComponent(value)}`);
+      setLoading(false);
+      if (res.ok) {
+        const data: Cliente[] = await res.json();
+        setResults(data);
+        setOpen(true);
+      }
+    }, 300);
+  }
+
+  function select(c: Cliente) {
+    onSelect({ nombre: c.nombre, telefono: c.telefono ?? "", id: c.id });
+    setQ(c.nombre);
+    setOpen(false);
+  }
+
+  return (
+    <div ref={containerRef} className="relative">
+      <div className="relative">
+        <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400" />
+        <input
+          className="input pl-7 pr-8"
+          placeholder="Buscar cliente registrado…"
+          value={q}
+          onChange={e => handleChange(e.target.value)}
+          onFocus={() => results.length > 0 && setOpen(true)}
+        />
+        {q && (
+          <button
+            type="button"
+            onClick={() => { setQ(""); setResults([]); setOpen(false); onSelect({ nombre: "", telefono: "", id: "" }); }}
+            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+          >
+            <X size={14} />
+          </button>
+        )}
+      </div>
+      {open && (
+        <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+          {loading && <div className="px-3 py-2 text-xs text-gray-400">Buscando…</div>}
+          {!loading && results.length === 0 && (
+            <div className="px-3 py-2 text-xs text-gray-400">Sin resultados</div>
+          )}
+          {results.map(c => (
+            <button
+              key={c.id}
+              type="button"
+              className="w-full text-left px-3 py-2 text-sm hover:bg-gray-50 flex items-center justify-between"
+              onClick={() => select(c)}
+            >
+              <span className="font-medium text-gray-800">{c.nombre}</span>
+              <span className="text-xs text-gray-400">{c.telefono ?? c.pais}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export function NuevaVentaForm({ laminas, tornillos, duretanes, canoas, bajantes, cumbreras, conos, otros }: Props) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
+  const [clienteId, setClienteId] = useState("");
   const [cliente, setCliente] = useState("");
   const [tel, setTel] = useState("");
   const [moneda, setMoneda] = useState<Moneda>("CRC");
@@ -134,6 +226,7 @@ export function NuevaVentaForm({ laminas, tornillos, duretanes, canoas, bajantes
 
     setSaving(true);
     const body = {
+      cliente_id: clienteId || undefined,
       cliente_nombre: cliente || undefined,
       cliente_tel: tel || undefined,
       subtotal,
@@ -174,10 +267,26 @@ export function NuevaVentaForm({ laminas, tornillos, duretanes, canoas, bajantes
       {/* ── Datos del cliente ── */}
       <div className="card p-4 space-y-4">
         <h2 className="font-medium text-gray-700 text-sm">Datos del cliente (opcional)</h2>
+
+        {/* Search existing client */}
+        <div>
+          <label className="label">Buscar cliente registrado</label>
+          <ClientePicker
+            onSelect={({ nombre, telefono, id }) => {
+              setClienteId(id);
+              if (nombre) setCliente(nombre);
+              if (telefono) setTel(telefono);
+            }}
+          />
+          <p className="text-xs text-gray-400 mt-1">
+            O completar manualmente:
+          </p>
+        </div>
+
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="label">Nombre</label>
-            <input className="input" value={cliente} onChange={e => setCliente(e.target.value)} placeholder="Pedro Ramírez" />
+            <input className="input" value={cliente} onChange={e => { setCliente(e.target.value); setClienteId(""); }} placeholder="Pedro Ramírez" />
           </div>
           <div>
             <label className="label">Teléfono</label>

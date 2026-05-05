@@ -5,29 +5,33 @@ import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { Ban, Search, X } from "lucide-react";
 import { toast } from "sonner";
+import { useTranslations } from "next-intl";
 import { formatCurrency, formatDate, paisLabel } from "@/lib/utils";
 import type { Venta, SaleFilters, VentaEstado } from "@/modules/sales";
 
 // ── Estado badge ──────────────────────────────────────────────────────────────
-const ESTADO_CONFIG: Record<VentaEstado, { label: string; cls: string }> = {
-  pendiente: { label: "Pendiente", cls: "text-yellow-700 bg-yellow-50 border-yellow-200" },
-  pagada:    { label: "Pagada",    cls: "text-green-700 bg-green-50 border-green-200" },
-  abono:     { label: "Abono",     cls: "text-blue-700 bg-blue-50 border-blue-200" },
-  anulada:   { label: "Anulada",   cls: "text-red-600 bg-red-50 border-red-200" },
+const ESTADO_CLS: Record<VentaEstado, string> = {
+  pendiente: "text-yellow-700 bg-yellow-50 border-yellow-200",
+  pagada:    "text-green-700 bg-green-50 border-green-200",
+  abono:     "text-blue-700 bg-blue-50 border-blue-200",
+  anulada:   "text-red-600 bg-red-50 border-red-200",
 };
 
 function EstadoBadge({ estado }: { estado: VentaEstado }) {
-  const cfg = ESTADO_CONFIG[estado] ?? ESTADO_CONFIG.pendiente;
+  const t = useTranslations("ventas");
+  const cls = ESTADO_CLS[estado] ?? ESTADO_CLS.pendiente;
   return (
-    <span className={`inline-flex items-center gap-1 text-xs font-medium border px-2 py-0.5 rounded-full ${cfg.cls}`}>
+    <span className={`inline-flex items-center gap-1 text-xs font-medium border px-2 py-0.5 rounded-full ${cls}`}>
       {estado === "anulada" && <Ban size={10} />}
-      {cfg.label}
+      {t(`estados.${estado}`)}
     </span>
   );
 }
 
 // ── Filter bar ────────────────────────────────────────────────────────────────
 function FilterBar({ filters }: { filters: SaleFilters }) {
+  const t = useTranslations("ventas");
+  const tc = useTranslations("common");
   const router = useRouter();
   const pathname = usePathname();
   const [, startTransition] = useTransition();
@@ -59,7 +63,7 @@ function FilterBar({ filters }: { filters: SaleFilters }) {
   return (
     <div className="card p-3 mb-4 flex flex-wrap gap-2 items-end">
       <div className="flex flex-col gap-1">
-        <label className="text-xs text-gray-500 font-medium">Desde</label>
+        <label className="text-xs text-gray-500 font-medium">{tc("desde")}</label>
         <input
           type="date"
           className="input text-sm h-9 px-2"
@@ -69,7 +73,7 @@ function FilterBar({ filters }: { filters: SaleFilters }) {
         />
       </div>
       <div className="flex flex-col gap-1">
-        <label className="text-xs text-gray-500 font-medium">Hasta</label>
+        <label className="text-xs text-gray-500 font-medium">{tc("hasta")}</label>
         <input
           type="date"
           className="input text-sm h-9 px-2"
@@ -79,39 +83,39 @@ function FilterBar({ filters }: { filters: SaleFilters }) {
         />
       </div>
       <div className="flex flex-col gap-1">
-        <label className="text-xs text-gray-500 font-medium">Estado</label>
+        <label className="text-xs text-gray-500 font-medium">{tc("estado")}</label>
         <select
           className="input text-sm h-9 px-2"
           value={estado}
           onChange={e => { setEstado(e.target.value); apply({ estado: e.target.value }); }}
         >
-          <option value="">Todos</option>
-          <option value="pendiente">Pendiente</option>
-          <option value="pagada">Pagada</option>
-          <option value="abono">Abono</option>
-          <option value="anulada">Anulada</option>
+          <option value="">{tc("todos")}</option>
+          <option value="pendiente">{t("estados.pendiente")}</option>
+          <option value="pagada">{t("estados.pagada")}</option>
+          <option value="abono">{t("estados.abono")}</option>
+          <option value="anulada">{t("estados.anulada")}</option>
         </select>
       </div>
       <div className="flex flex-col gap-1">
-        <label className="text-xs text-gray-500 font-medium">País</label>
+        <label className="text-xs text-gray-500 font-medium">{tc("pais")}</label>
         <select
           className="input text-sm h-9 px-2"
           value={pais}
           onChange={e => { setPais(e.target.value); apply({ pais: e.target.value }); }}
         >
-          <option value="">Todos</option>
-          <option value="CR">Costa Rica</option>
-          <option value="PA">Panamá</option>
+          <option value="">{tc("todos")}</option>
+          <option value="CR">{tc("costaRica")}</option>
+          <option value="PA">{tc("panama")}</option>
         </select>
       </div>
       <div className="flex flex-col gap-1 flex-1 min-w-[160px]">
-        <label className="text-xs text-gray-500 font-medium">Buscar</label>
+        <label className="text-xs text-gray-500 font-medium">{tc("buscarLabel")}</label>
         <div className="relative">
           <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400" />
           <input
             type="text"
             className="input text-sm h-9 pl-7 pr-2"
-            placeholder="Cliente o factura…"
+            placeholder={t("clienteOFactura")}
             value={q}
             onChange={e => setQ(e.target.value)}
             onKeyDown={e => e.key === "Enter" && apply({ q })}
@@ -120,11 +124,11 @@ function FilterBar({ filters }: { filters: SaleFilters }) {
       </div>
       <div className="flex gap-2 items-end">
         <button onClick={() => apply()} className="btn-primary h-9 px-3 text-sm">
-          Filtrar
+          {tc("filtrar")}
         </button>
         {hasFilters && (
           <button onClick={clear} className="btn-secondary h-9 px-3 text-sm flex items-center gap-1">
-            <X size={14} /> Limpiar
+            <X size={14} /> {tc("limpiar")}
           </button>
         )}
       </div>
@@ -142,6 +146,7 @@ function AnularModal({
   onConfirm: (motivo: string) => void;
   onCancel: () => void;
 }) {
+  const tc = useTranslations("common");
   const [motivo, setMotivo] = useState("");
   return (
     <div className="fixed inset-0 bg-black/40 flex items-end md:items-center justify-center z-[60] p-4 pb-20 md:pb-4">
@@ -166,7 +171,7 @@ function AnularModal({
         </div>
         <div className="flex gap-2">
           <button onClick={onCancel} className="btn-secondary flex-1">
-            Cancelar
+            {tc("cancelar")}
           </button>
           <button
             onClick={() => {
@@ -185,6 +190,8 @@ function AnularModal({
 
 // ── Main component ────────────────────────────────────────────────────────────
 export function VentasClient({ ventas, filters }: { ventas: Venta[]; filters: SaleFilters }) {
+  const t = useTranslations("ventas");
+  const tc = useTranslations("common");
   const router = useRouter();
   const [voidTarget, setVoidTarget] = useState<Venta | null>(null);
   const [loading, setLoading] = useState(false);
@@ -215,7 +222,7 @@ export function VentasClient({ ventas, filters }: { ventas: Venta[]; filters: Sa
 
       {ventas.length === 0 ? (
         <div className="card p-12 text-center text-gray-400 text-sm">
-          No hay ventas que coincidan con los filtros.
+          {t("sinVentasFiltros")}
         </div>
       ) : (
         <div className="card overflow-hidden">
@@ -223,7 +230,7 @@ export function VentasClient({ ventas, filters }: { ventas: Venta[]; filters: Sa
             <table className="w-full text-sm">
               <thead>
                 <tr>
-                  {["Factura", "Tipo", "Fecha", "Cliente", "País", "Total", "Moneda", "Estado", ""].map(h => (
+                  {[t("numeroFactura"), t("tipo"), tc("fecha"), tc("cliente"), tc("pais"), tc("total"), tc("moneda"), tc("estado"), ""].map(h => (
                     <th
                       key={h}
                       className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide bg-gray-50 border-b border-gray-200"
@@ -253,7 +260,7 @@ export function VentasClient({ ventas, filters }: { ventas: Venta[]; filters: Sa
                           ? "text-purple-700 bg-purple-50 border-purple-200"
                           : "text-gray-600 bg-gray-50 border-gray-200"
                       }`}>
-                        {v.tipo === "proforma" ? "Proforma" : "Factura"}
+                        {v.tipo === "proforma" ? t("proforma") : t("factura")}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-gray-600">
@@ -285,7 +292,7 @@ export function VentasClient({ ventas, filters }: { ventas: Venta[]; filters: Sa
                           className="text-xs text-red-500 hover:text-red-700 hover:underline transition-colors"
                           title="Anular factura"
                         >
-                          Anular
+                          {t("anular")}
                         </button>
                       )}
                     </td>
