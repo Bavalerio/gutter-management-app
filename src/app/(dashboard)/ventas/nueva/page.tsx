@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+
 import {
   getLaminas, getTornillos, getDuretanes,
   getCanoas, getBajantes, getCumbreras, getConos, getOtrosMateriales,

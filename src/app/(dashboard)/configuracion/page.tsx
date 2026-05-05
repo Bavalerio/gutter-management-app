@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+
 import { TopBar } from "@/components/layout/TopBar";
 import { getCurrentUser } from "@/modules/auth";
 import { ConfiguracionClient } from "./ConfiguracionClient";

@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+
 import { getTransactions, getFinanceSummary } from "@/modules/finance";
 import { getCurrentUser } from "@/modules/auth";
 import { TopBar } from "@/components/layout/TopBar";
