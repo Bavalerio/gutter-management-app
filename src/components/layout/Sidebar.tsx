@@ -7,16 +7,19 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useClerk } from "@clerk/nextjs";
+import type { UserRole } from "@/modules/auth";
 
-const nav = [
+type NavItem = { href: string; label: string; icon: React.ElementType; adminOnly?: boolean };
+
+const nav: NavItem[] = [
   { href: "/dashboard",  label: "Inicio",     icon: LayoutDashboard },
   { href: "/inventario", label: "Inventario", icon: Package },
   { href: "/ventas",     label: "Ventas",     icon: ShoppingCart },
-  { href: "/finanzas",   label: "Finanzas",   icon: TrendingUp },
+  { href: "/finanzas",   label: "Finanzas",   icon: TrendingUp, adminOnly: true },
   { href: "/personal",   label: "Personal",   icon: Users },
 ];
 
-export function Sidebar() {
+export function Sidebar({ role }: { role: UserRole }) {
   const pathname = usePathname();
   const router = useRouter();
   const { signOut } = useClerk();
@@ -25,15 +28,17 @@ export function Sidebar() {
     signOut(() => router.push("/sign-in"));
   }
 
+  const visibleNav = nav.filter(item => !item.adminOnly || role === "admin");
+
   return (
     <aside className="hidden md:flex flex-col w-56 bg-white border-r border-gray-200 min-h-screen">
       <div className="px-4 py-5 border-b border-gray-100">
-        <span className="text-base font-bold text-gray-900">Control Industrial</span>
-        <p className="text-xs text-gray-400 mt-0.5">Hojalatería</p>
+        <span className="text-base font-bold text-gray-900">DS Valerio</span>
+        <p className="text-xs text-gray-400 mt-0.5">Control Industrial</p>
       </div>
 
       <nav className="flex-1 px-2 py-4 space-y-1">
-        {nav.map(({ href, label, icon: Icon }) => (
+        {visibleNav.map(({ href, label, icon: Icon }) => (
           <Link
             key={href}
             href={href}

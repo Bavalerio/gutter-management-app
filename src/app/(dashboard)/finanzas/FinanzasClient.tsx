@@ -1,19 +1,101 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { Plus, X } from "lucide-react";
+import { useState, useTransition } from "react";
+import { useRouter, usePathname } from "next/navigation";
+import { Plus, X, Search } from "lucide-react";
 import { toast } from "sonner";
 import { formatCurrency, formatDate, paisLabel, cn } from "@/lib/utils";
-import type { Transaction } from "@/modules/finance";
+import type { Transaction, FinanceFilters } from "@/modules/finance";
 import type { Moneda, Pais } from "@/modules/sales";
+
+// ── Filter bar ────────────────────────────────────────────────────────────────
+function FilterBar({ filters }: { filters: FinanceFilters }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [, startTransition] = useTransition();
+
+  const [desde,  setDesde]  = useState(filters.desde ?? "");
+  const [hasta,  setHasta]  = useState(filters.hasta ?? "");
+  const [tipo,   setTipo]   = useState(filters.tipo  ?? "");
+  const [pais,   setPais]   = useState(filters.pais  ?? "");
+  const [q,      setQ]      = useState(filters.q     ?? "");
+
+  function apply(overrides: Record<string, string> = {}) {
+    const vals = { desde, hasta, tipo, pais, q, ...overrides };
+    const sp = new URLSearchParams();
+    if (vals.desde) sp.set("desde", vals.desde);
+    if (vals.hasta) sp.set("hasta", vals.hasta);
+    if (vals.tipo)  sp.set("tipo",  vals.tipo);
+    if (vals.pais)  sp.set("pais",  vals.pais);
+    if (vals.q)     sp.set("q",     vals.q);
+    startTransition(() => router.push(`${pathname}?${sp.toString()}`));
+  }
+
+  function clear() {
+    setDesde(""); setHasta(""); setTipo(""); setPais(""); setQ("");
+    startTransition(() => router.push(pathname));
+  }
+
+  const hasFilters = desde || hasta || tipo || pais || q;
+
+  return (
+    <div className="card p-3 mb-4 flex flex-wrap gap-2 items-end">
+      <div className="flex flex-col gap-1">
+        <label className="text-xs text-gray-500 font-medium">Desde</label>
+        <input type="date" className="input text-sm h-9 px-2" value={desde}
+          onChange={e => setDesde(e.target.value)} onBlur={() => apply({ desde })} />
+      </div>
+      <div className="flex flex-col gap-1">
+        <label className="text-xs text-gray-500 font-medium">Hasta</label>
+        <input type="date" className="input text-sm h-9 px-2" value={hasta}
+          onChange={e => setHasta(e.target.value)} onBlur={() => apply({ hasta })} />
+      </div>
+      <div className="flex flex-col gap-1">
+        <label className="text-xs text-gray-500 font-medium">Tipo</label>
+        <select className="input text-sm h-9 px-2" value={tipo}
+          onChange={e => { setTipo(e.target.value); apply({ tipo: e.target.value }); }}>
+          <option value="">Todos</option>
+          <option value="ingreso">Ingreso</option>
+          <option value="egreso">Egreso</option>
+        </select>
+      </div>
+      <div className="flex flex-col gap-1">
+        <label className="text-xs text-gray-500 font-medium">País</label>
+        <select className="input text-sm h-9 px-2" value={pais}
+          onChange={e => { setPais(e.target.value); apply({ pais: e.target.value }); }}>
+          <option value="">Todos</option>
+          <option value="CR">Costa Rica</option>
+          <option value="PA">Panamá</option>
+        </select>
+      </div>
+      <div className="flex flex-col gap-1 flex-1 min-w-[140px]">
+        <label className="text-xs text-gray-500 font-medium">Buscar</label>
+        <div className="relative">
+          <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input type="text" className="input text-sm h-9 pl-7 pr-2" placeholder="Descripción…"
+            value={q} onChange={e => setQ(e.target.value)}
+            onKeyDown={e => e.key === "Enter" && apply({ q })} />
+        </div>
+      </div>
+      <div className="flex gap-2 items-end">
+        <button onClick={() => apply()} className="btn-primary h-9 px-3 text-sm">Filtrar</button>
+        {hasFilters && (
+          <button onClick={clear} className="btn-secondary h-9 px-3 text-sm flex items-center gap-1">
+            <X size={14} /> Limpiar
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 interface Props {
   transactions: Transaction[];
   userId: string;
+  filters: FinanceFilters;
 }
 
-export function FinanzasClient({ transactions, userId }: Props) {
+export function FinanzasClient({ transactions, userId, filters }: Props) {
   const router = useRouter();
   const [showModal, setShowModal] = useState(false);
 
@@ -21,6 +103,7 @@ export function FinanzasClient({ transactions, userId }: Props) {
 
   return (
     <div>
+      <FilterBar filters={filters} />
       <div className="flex justify-end mb-4">
         <button onClick={() => setShowModal(true)} className="btn-primary flex items-center gap-2 text-sm">
           <Plus size={16} /> Registrar movimiento

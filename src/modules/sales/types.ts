@@ -1,5 +1,7 @@
 export type Moneda = "CRC" | "USD";
 export type Pais = "CR" | "PA";
+export type VentaEstado = "pendiente" | "pagada" | "abono" | "anulada";
+export type VentaTipo = "factura" | "proforma";
 
 export interface VentaItem {
   id: string;
@@ -23,6 +25,8 @@ export interface Venta {
   moneda: Moneda;
   pais: Pais;
   notas: string | null;
+  estado: VentaEstado;
+  tipo: VentaTipo;
   created_by: string | null;
   created_at: string;
   anulada: boolean;
@@ -68,6 +72,7 @@ export interface CreateVentaInput {
   moneda: Moneda;
   pais: Pais;
   notas?: string;
+  tipo?: VentaTipo;
   created_by: string;
   items: CreateVentaItemInput[];
 }
@@ -83,6 +88,9 @@ export interface SaleFilters {
   moneda?: Moneda;
   desde?: string;
   hasta?: string;
+  estado?: VentaEstado;
+  tipo?: VentaTipo;
+  q?: string;
 }
 
 export interface SalesSummary {

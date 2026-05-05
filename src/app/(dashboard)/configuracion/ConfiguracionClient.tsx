@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { Users } from "lucide-react";
 import { toast } from "sonner";
 import type { UserProfile } from "@/modules/auth";
 
@@ -59,6 +61,15 @@ export function ConfiguracionClient({ user }: { user: UserProfile }) {
           </button>
         </form>
       </div>
+
+      {user.role === "admin" && (
+        <div className="card p-6">
+          <h2 className="font-medium text-gray-800 mb-3">Administración</h2>
+          <Link href="/configuracion/usuarios" className="btn-secondary text-sm inline-flex items-center gap-2">
+            <Users size={16} /> Gestionar usuarios
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

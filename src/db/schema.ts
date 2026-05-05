@@ -9,6 +9,7 @@ export const profiles = pgTable("profiles", {
   full_name:            text("full_name"),
   role:                 text("role").notNull().default("operario"),
   pais_default:         text("pais_default").notNull().default("CR"),
+  locale:               text("locale").notNull().default("es"),
   last_password_change: timestamp("last_password_change", { withTimezone: true }),
   created_at:           timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -138,6 +139,8 @@ export const ventas = pgTable("ventas", {
   moneda:          text("moneda").notNull().default("CRC"),
   pais:            text("pais").notNull().default("CR"),
   notas:           text("notas"),
+  estado:          text("estado").notNull().default("pendiente"),
+  tipo:            text("tipo").notNull().default("factura"),
   created_by:      text("created_by").references(() => profiles.id, { onDelete: "set null" }),
   created_at:      timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   anulada:         boolean("anulada").notNull().default(false),

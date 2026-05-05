@@ -1,12 +1,136 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
-import { Ban } from "lucide-react";
+import { Ban, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { formatCurrency, formatDate, paisLabel } from "@/lib/utils";
-import type { Venta } from "@/modules/sales";
+import type { Venta, SaleFilters, VentaEstado } from "@/modules/sales";
+
+// ── Estado badge ──────────────────────────────────────────────────────────────
+const ESTADO_CONFIG: Record<VentaEstado, { label: string; cls: string }> = {
+  pendiente: { label: "Pendiente", cls: "text-yellow-700 bg-yellow-50 border-yellow-200" },
+  pagada:    { label: "Pagada",    cls: "text-green-700 bg-green-50 border-green-200" },
+  abono:     { label: "Abono",     cls: "text-blue-700 bg-blue-50 border-blue-200" },
+  anulada:   { label: "Anulada",   cls: "text-red-600 bg-red-50 border-red-200" },
+};
+
+function EstadoBadge({ estado }: { estado: VentaEstado }) {
+  const cfg = ESTADO_CONFIG[estado] ?? ESTADO_CONFIG.pendiente;
+  return (
+    <span className={`inline-flex items-center gap-1 text-xs font-medium border px-2 py-0.5 rounded-full ${cfg.cls}`}>
+      {estado === "anulada" && <Ban size={10} />}
+      {cfg.label}
+    </span>
+  );
+}
+
+// ── Filter bar ────────────────────────────────────────────────────────────────
+function FilterBar({ filters }: { filters: SaleFilters }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [, startTransition] = useTransition();
+
+  const [desde,  setDesde]  = useState(filters.desde  ?? "");
+  const [hasta,  setHasta]  = useState(filters.hasta  ?? "");
+  const [estado, setEstado] = useState(filters.estado ?? "");
+  const [pais,   setPais]   = useState(filters.pais   ?? "");
+  const [q,      setQ]      = useState(filters.q      ?? "");
+
+  function apply(overrides: Partial<{ desde: string; hasta: string; estado: string; pais: string; q: string }> = {}) {
+    const vals = { desde, hasta, estado, pais, q, ...overrides };
+    const sp = new URLSearchParams();
+    if (vals.desde)  sp.set("desde",  vals.desde);
+    if (vals.hasta)  sp.set("hasta",  vals.hasta);
+    if (vals.estado) sp.set("estado", vals.estado);
+    if (vals.pais)   sp.set("pais",   vals.pais);
+    if (vals.q)      sp.set("q",      vals.q);
+    startTransition(() => router.push(`${pathname}?${sp.toString()}`));
+  }
+
+  function clear() {
+    setDesde(""); setHasta(""); setEstado(""); setPais(""); setQ("");
+    startTransition(() => router.push(pathname));
+  }
+
+  const hasFilters = desde || hasta || estado || pais || q;
+
+  return (
+    <div className="card p-3 mb-4 flex flex-wrap gap-2 items-end">
+      <div className="flex flex-col gap-1">
+        <label className="text-xs text-gray-500 font-medium">Desde</label>
+        <input
+          type="date"
+          className="input text-sm h-9 px-2"
+          value={desde}
+          onChange={e => setDesde(e.target.value)}
+          onBlur={() => apply({ desde })}
+        />
+      </div>
+      <div className="flex flex-col gap-1">
+        <label className="text-xs text-gray-500 font-medium">Hasta</label>
+        <input
+          type="date"
+          className="input text-sm h-9 px-2"
+          value={hasta}
+          onChange={e => setHasta(e.target.value)}
+          onBlur={() => apply({ hasta })}
+        />
+      </div>
+      <div className="flex flex-col gap-1">
+        <label className="text-xs text-gray-500 font-medium">Estado</label>
+        <select
+          className="input text-sm h-9 px-2"
+          value={estado}
+          onChange={e => { setEstado(e.target.value); apply({ estado: e.target.value }); }}
+        >
+          <option value="">Todos</option>
+          <option value="pendiente">Pendiente</option>
+          <option value="pagada">Pagada</option>
+          <option value="abono">Abono</option>
+          <option value="anulada">Anulada</option>
+        </select>
+      </div>
+      <div className="flex flex-col gap-1">
+        <label className="text-xs text-gray-500 font-medium">País</label>
+        <select
+          className="input text-sm h-9 px-2"
+          value={pais}
+          onChange={e => { setPais(e.target.value); apply({ pais: e.target.value }); }}
+        >
+          <option value="">Todos</option>
+          <option value="CR">Costa Rica</option>
+          <option value="PA">Panamá</option>
+        </select>
+      </div>
+      <div className="flex flex-col gap-1 flex-1 min-w-[160px]">
+        <label className="text-xs text-gray-500 font-medium">Buscar</label>
+        <div className="relative">
+          <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input
+            type="text"
+            className="input text-sm h-9 pl-7 pr-2"
+            placeholder="Cliente o factura…"
+            value={q}
+            onChange={e => setQ(e.target.value)}
+            onKeyDown={e => e.key === "Enter" && apply({ q })}
+          />
+        </div>
+      </div>
+      <div className="flex gap-2 items-end">
+        <button onClick={() => apply()} className="btn-primary h-9 px-3 text-sm">
+          Filtrar
+        </button>
+        {hasFilters && (
+          <button onClick={clear} className="btn-secondary h-9 px-3 text-sm flex items-center gap-1">
+            <X size={14} /> Limpiar
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 // ── Void modal ────────────────────────────────────────────────────────────────
 function AnularModal({
@@ -60,7 +184,7 @@ function AnularModal({
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
-export function VentasClient({ ventas }: { ventas: Venta[] }) {
+export function VentasClient({ ventas, filters }: { ventas: Venta[]; filters: SaleFilters }) {
   const router = useRouter();
   const [voidTarget, setVoidTarget] = useState<Venta | null>(null);
   const [loading, setLoading] = useState(false);
@@ -85,92 +209,93 @@ export function VentasClient({ ventas }: { ventas: Venta[] }) {
     }
   }
 
-  if (ventas.length === 0) {
-    return (
-      <div className="card p-12 text-center text-gray-400 text-sm">
-        No hay ventas registradas aún.
-      </div>
-    );
-  }
-
   return (
     <>
-      <div className="card overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr>
-                {["Factura", "Fecha", "Cliente", "País", "Total", "Moneda", "Estado", ""].map(h => (
-                  <th
-                    key={h}
-                    className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide bg-gray-50 border-b border-gray-200"
-                  >
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {ventas.map(v => (
-                <tr
-                  key={v.id}
-                  className={`border-b border-gray-100 ${v.anulada ? "opacity-50" : "hover:bg-gray-50"}`}
-                >
-                  <td className="px-4 py-3">
-                    <Link
-                      href={`/ventas/${v.id}`}
-                      className="font-mono font-medium text-primary-600 hover:underline"
-                    >
-                      {v.numero_factura}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3 text-gray-600">
-                    <Link href={`/ventas/${v.id}`} className="block">{formatDate(v.fecha)}</Link>
-                  </td>
-                  <td className="px-4 py-3">
-                    <Link href={`/ventas/${v.id}`} className="block">
-                      {v.cliente_nombre ?? <span className="text-gray-400">—</span>}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3 text-gray-600">
-                    <Link href={`/ventas/${v.id}`} className="block">{paisLabel(v.pais)}</Link>
-                  </td>
-                  <td className="px-4 py-3 font-semibold text-gray-900">
-                    <Link href={`/ventas/${v.id}`} className="block">
-                      {formatCurrency(v.total, v.moneda)}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="badge-success">{v.moneda}</span>
-                  </td>
-                  <td className="px-4 py-3">
-                    {v.anulada ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-red-600 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full">
-                        <Ban size={10} /> Anulada
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center text-xs font-medium text-green-700 bg-green-50 border border-green-200 px-2 py-0.5 rounded-full">
-                        Activa
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    {!v.anulada && (
-                      <button
-                        onClick={() => setVoidTarget(v)}
-                        className="text-xs text-red-500 hover:text-red-700 hover:underline transition-colors"
-                        title="Anular factura"
-                      >
-                        Anular
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      <FilterBar filters={filters} />
+
+      {ventas.length === 0 ? (
+        <div className="card p-12 text-center text-gray-400 text-sm">
+          No hay ventas que coincidan con los filtros.
         </div>
-      </div>
+      ) : (
+        <div className="card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr>
+                  {["Factura", "Tipo", "Fecha", "Cliente", "País", "Total", "Moneda", "Estado", ""].map(h => (
+                    <th
+                      key={h}
+                      className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide bg-gray-50 border-b border-gray-200"
+                    >
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {ventas.map(v => (
+                  <tr
+                    key={v.id}
+                    className={`border-b border-gray-100 ${v.anulada ? "opacity-50" : "hover:bg-gray-50"}`}
+                  >
+                    <td className="px-4 py-3">
+                      <Link
+                        href={`/ventas/${v.id}`}
+                        className="font-mono font-medium text-primary-600 hover:underline"
+                      >
+                        {v.numero_factura}
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={`text-xs font-medium px-2 py-0.5 rounded-full border ${
+                        v.tipo === "proforma"
+                          ? "text-purple-700 bg-purple-50 border-purple-200"
+                          : "text-gray-600 bg-gray-50 border-gray-200"
+                      }`}>
+                        {v.tipo === "proforma" ? "Proforma" : "Factura"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-gray-600">
+                      <Link href={`/ventas/${v.id}`} className="block">{formatDate(v.fecha)}</Link>
+                    </td>
+                    <td className="px-4 py-3">
+                      <Link href={`/ventas/${v.id}`} className="block">
+                        {v.cliente_nombre ?? <span className="text-gray-400">—</span>}
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3 text-gray-600">
+                      <Link href={`/ventas/${v.id}`} className="block">{paisLabel(v.pais)}</Link>
+                    </td>
+                    <td className="px-4 py-3 font-semibold text-gray-900">
+                      <Link href={`/ventas/${v.id}`} className="block">
+                        {formatCurrency(v.total, v.moneda)}
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="badge-success">{v.moneda}</span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <EstadoBadge estado={v.estado} />
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {!v.anulada && (
+                        <button
+                          onClick={() => setVoidTarget(v)}
+                          className="text-xs text-red-500 hover:text-red-700 hover:underline transition-colors"
+                          title="Anular factura"
+                        >
+                          Anular
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {voidTarget && (
         <AnularModal

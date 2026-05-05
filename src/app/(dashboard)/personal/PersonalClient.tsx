@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { ChevronLeft, ChevronRight, Plus, Pencil, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Pencil, Trash2, X, Search } from "lucide-react";
 import { toast } from "sonner";
 import { formatCurrency } from "@/lib/utils";
 import type { Empleado, AsistenciaRecord, WeeklyAttendance } from "@/modules/personal";
@@ -121,6 +121,7 @@ export function PersonalClient() {
   const [attendanceMap, setAttendanceMap] = useState<Record<string, boolean>>({});
 
   const [modal, setModal] = useState<"add" | Empleado | null>(null);
+  const [searchQ, setSearchQ] = useState("");
 
   const weekDates = getWeekDates(monday);
 
@@ -183,10 +184,32 @@ export function PersonalClient() {
     loadWeek(monday);
   }
 
-  const empleados = data?.empleados ?? [];
+  const allEmpleados = data?.empleados ?? [];
+  const empleados = searchQ.trim()
+    ? allEmpleados.filter(e => e.nombre.toLowerCase().includes(searchQ.toLowerCase()) || e.puesto.toLowerCase().includes(searchQ.toLowerCase()))
+    : allEmpleados;
 
   return (
     <div className="space-y-4">
+
+      {/* ── Search bar ── */}
+      <div className="card p-3 flex gap-2 items-center">
+        <div className="relative flex-1">
+          <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input
+            type="text"
+            className="input text-sm h-9 pl-7 pr-8 w-full"
+            placeholder="Buscar empleado por nombre o puesto…"
+            value={searchQ}
+            onChange={e => setSearchQ(e.target.value)}
+          />
+          {searchQ && (
+            <button onClick={() => setSearchQ("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+              <X size={14} />
+            </button>
+          )}
+        </div>
+      </div>
 
       {/* ── Week navigation ── */}
       <div className="flex items-center justify-between">

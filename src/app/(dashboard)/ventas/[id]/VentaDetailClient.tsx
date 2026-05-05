@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Pencil, X, Check, ChevronDown, ChevronUp, Plus, Ban } from "lucide-react";
 import { toast } from "sonner";
 import { formatCurrency, formatDate, paisLabel } from "@/lib/utils";
-import type { Venta, VentaItem, VentaAuditLog } from "@/modules/sales";
+import type { Venta, VentaItem, VentaAuditLog, VentaEstado } from "@/modules/sales";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const CAMPO_LABELS: Record<string, string> = {
@@ -15,6 +15,20 @@ const CAMPO_LABELS: Record<string, string> = {
   item_precio_unitario: "Precio unitario",
   item_agregado:       "Línea agregada",
   anulada:             "Factura anulada",
+  estado:              "Estado de pago",
+};
+
+const ESTADO_OPTIONS: { value: VentaEstado; label: string }[] = [
+  { value: "pendiente", label: "Pendiente" },
+  { value: "abono",     label: "Abono" },
+  { value: "pagada",    label: "Pagada" },
+];
+
+const ESTADO_COLORS: Record<VentaEstado, string> = {
+  pendiente: "text-yellow-700 bg-yellow-50 border-yellow-200",
+  pagada:    "text-green-700 bg-green-50 border-green-200",
+  abono:     "text-blue-700 bg-blue-50 border-blue-200",
+  anulada:   "text-red-600 bg-red-50 border-red-200",
 };
 
 const ITEM_TYPES = [
@@ -87,6 +101,9 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
   const [newPrice, setNewPrice]           = useState("");
   const [pendingItemId, setPendingItemId] = useState<string | null>(null);
 
+  // Estado change state
+  const [savingEstado, setSavingEstado] = useState(false);
+
   // Add-line state
   const [showAddLine, setShowAddLine] = useState(false);
   const [addType, setAddType]         = useState("servicio");
@@ -94,6 +111,25 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
   const [addQty, setAddQty]           = useState("1");
   const [addPrice, setAddPrice]       = useState("");
   const [savingLine, setSavingLine]   = useState(false);
+
+  async function changeEstado(estado: VentaEstado) {
+    setSavingEstado(true);
+    const res = await fetch(`/api/sales/${venta.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "estado", estado }),
+    });
+    setSavingEstado(false);
+    if (res.ok) {
+      setVenta(v => ({ ...v, estado }));
+      toast.success("Estado actualizado");
+      reloadAuditLog();
+      router.refresh();
+    } else {
+      const j = await res.json();
+      toast.error(j.error ?? "Error al cambiar estado");
+    }
+  }
 
   async function reloadVenta() {
     const res = await fetch(`/api/sales/${venta.id}/detail`);
@@ -264,6 +300,25 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
           <div>
             <label className="label">Moneda</label>
             <p className="py-1 text-gray-700">{venta.moneda}</p>
+          </div>
+          <div>
+            <label className="label">Estado de pago</label>
+            {!venta.anulada ? (
+              <select
+                className={`input text-sm border font-medium ${ESTADO_COLORS[venta.estado]}`}
+                value={venta.estado}
+                disabled={savingEstado}
+                onChange={e => changeEstado(e.target.value as VentaEstado)}
+              >
+                {ESTADO_OPTIONS.map(o => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
+            ) : (
+              <span className={`inline-flex text-xs font-medium border px-2 py-0.5 rounded-full ${ESTADO_COLORS.anulada}`}>
+                Anulada
+              </span>
+            )}
           </div>
           <div className="col-span-2">
             <label className="label">Notas</label>

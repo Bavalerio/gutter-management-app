@@ -1,8 +1,9 @@
 import { db, schema } from "@/db";
-import { eq, desc, gte, lte, and, sql } from "drizzle-orm";
+import { eq, desc, gte, lte, and, sql, ilike, or } from "drizzle-orm";
 import type {
   Venta, CreateVentaInput, SaleFilters, SalesSummary,
   UpdateSaleHeaderInput, VentaAuditLog, AddVentaItemInput,
+  VentaEstado,
 } from "./types";
 
 function toVenta(v: typeof schema.ventas.$inferSelect & { venta_items: (typeof schema.ventaItems.$inferSelect)[] }): Venta {
@@ -12,6 +13,8 @@ function toVenta(v: typeof schema.ventas.$inferSelect & { venta_items: (typeof s
     total:       Number(v.total),
     moneda:      v.moneda as "CRC" | "USD",
     pais:        v.pais as "CR" | "PA",
+    estado:      v.estado as VentaEstado,
+    tipo:        (v.tipo ?? "factura") as "factura" | "proforma",
     created_at:  v.created_at.toISOString(),
     anulada_at:  v.anulada_at?.toISOString() ?? null,
     venta_items: v.venta_items.map(i => ({
@@ -29,6 +32,15 @@ export async function fetchSales(filters?: SaleFilters): Promise<Venta[]> {
   if (filters?.moneda) conditions.push(eq(schema.ventas.moneda, filters.moneda));
   if (filters?.desde)  conditions.push(gte(schema.ventas.fecha, filters.desde));
   if (filters?.hasta)  conditions.push(lte(schema.ventas.fecha, filters.hasta));
+  if (filters?.estado) conditions.push(eq(schema.ventas.estado, filters.estado));
+  if (filters?.tipo)   conditions.push(eq(schema.ventas.tipo, filters.tipo));
+  if (filters?.q) {
+    const q = `%${filters.q}%`;
+    conditions.push(or(
+      ilike(schema.ventas.cliente_nombre, q),
+      ilike(schema.ventas.numero_factura, q),
+    )!);
+  }
 
   const rows = await db.query.ventas.findMany({
     with: { venta_items: true },
@@ -166,6 +178,29 @@ export async function voidSale(ventaId: string, userId: string, motivo: string):
   await db.execute(sql`
     SELECT public.void_sale(${ventaId}::uuid, ${userId}, ${motivo})
   `);
+}
+
+export async function updateVentaEstado(
+  ventaId: string,
+  estado: VentaEstado,
+  userId: string,
+  motivo?: string,
+): Promise<void> {
+  const current = await db.select({ estado: schema.ventas.estado })
+    .from(schema.ventas).where(eq(schema.ventas.id, ventaId)).limit(1);
+  if (!current[0]) throw new Error("Factura no encontrada");
+  if (current[0].estado === "anulada") throw new Error("No se puede cambiar el estado de una factura anulada");
+
+  await db.update(schema.ventas).set({ estado }).where(eq(schema.ventas.id, ventaId));
+
+  await db.insert(schema.ventaAuditLog).values({
+    venta_id:       ventaId,
+    modificado_por: userId,
+    campo:          "estado",
+    valor_anterior: current[0].estado,
+    valor_nuevo:    estado,
+    motivo:         motivo ?? null,
+  });
 }
 
 export async function addVentaItem(

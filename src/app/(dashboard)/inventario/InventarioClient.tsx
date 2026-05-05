@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useCallback } from "react";
-import { Plus, Pencil } from "lucide-react";
+import { useState, useCallback, useMemo } from "react";
+import { Plus, Pencil, Search, X } from "lucide-react";
 import { cn, estadoColor } from "@/lib/utils";
 import { LowStockBadge } from "@/components/inventory/LowStockBadge";
 import { DeleteButton } from "@/components/inventory/DeleteButton";
@@ -44,6 +44,7 @@ export function InventarioClient({
   const router = useRouter();
   const [tab, setTab] = useState<InventoryItemType>("lamina");
   const [modal, setModal] = useState<{ open: boolean; data?: Record<string, unknown> }>({ open: false });
+  const [q, setQ] = useState("");
 
   const refresh = useCallback(() => { router.refresh(); setModal({ open: false }); }, [router]);
   const openEdit = (d: Record<string, unknown>) => setModal({ open: true, data: d });
@@ -51,8 +52,49 @@ export function InventarioClient({
 
   const currentLabel = TYPE_LABELS[tab];
 
+  function filterItems<T>(items: T[]): T[] {
+    if (!q.trim()) return items;
+    const lower = q.toLowerCase();
+    return items.filter(item =>
+      Object.values(item as object).some(v => String(v ?? "").toLowerCase().includes(lower))
+    );
+  }
+
+  const filtered = useMemo(() => ({
+    laminas:      filterItems(initialLaminas),
+    tornillos:    filterItems(initialTornillos),
+    duretanes:    filterItems(initialDuretanes),
+    herramientas: filterItems(initialHerramientas),
+    canoas:       filterItems(initialCanoas),
+    bajantes:     filterItems(initialBajantes),
+    cumbreras:    filterItems(initialCumbreras),
+    conos:        filterItems(initialConos),
+    otros:        filterItems(initialOtros),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [q, initialLaminas, initialTornillos, initialDuretanes, initialHerramientas,
+       initialCanoas, initialBajantes, initialCumbreras, initialConos, initialOtros]);
+
   return (
     <div>
+      {/* Search bar */}
+      <div className="card p-3 mb-4 flex gap-2 items-center">
+        <div className="relative flex-1">
+          <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input
+            type="text"
+            className="input text-sm h-9 pl-7 pr-8 w-full"
+            placeholder="Buscar en inventario…"
+            value={q}
+            onChange={e => setQ(e.target.value)}
+          />
+          {q && (
+            <button onClick={() => setQ("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+              <X size={14} />
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* Tabs — horizontal scroll on mobile */}
       <div className="overflow-x-auto pb-1 mb-6">
         <div className="flex gap-1 bg-gray-100 p-1 rounded-lg w-max min-w-full md:w-fit">
@@ -77,15 +119,15 @@ export function InventarioClient({
         </button>
       </div>
 
-      {tab === "lamina"        && <LaminasTable        data={initialLaminas}      onEdit={openEdit} onDeleted={refresh} />}
-      {tab === "canoa"         && <CanoasTable         data={initialCanoas}       onEdit={openEdit} onDeleted={refresh} />}
-      {tab === "bajante"       && <BajantesTable       data={initialBajantes}     onEdit={openEdit} onDeleted={refresh} />}
-      {tab === "cumbrera"      && <CumbrerasTable      data={initialCumbreras}    onEdit={openEdit} onDeleted={refresh} />}
-      {tab === "cono"          && <ConosTable          data={initialConos}        onEdit={openEdit} onDeleted={refresh} />}
-      {tab === "tornillo"      && <TornillosTable      data={initialTornillos}    onEdit={openEdit} onDeleted={refresh} />}
-      {tab === "duretane"      && <DuretanesTable      data={initialDuretanes}    onEdit={openEdit} onDeleted={refresh} />}
-      {tab === "herramienta"   && <HerramientasTable   data={initialHerramientas} onEdit={openEdit} onDeleted={refresh} />}
-      {tab === "otro_material" && <OtrosTable          data={initialOtros}        onEdit={openEdit} onDeleted={refresh} />}
+      {tab === "lamina"        && <LaminasTable        data={filtered.laminas}      onEdit={openEdit} onDeleted={refresh} />}
+      {tab === "canoa"         && <CanoasTable         data={filtered.canoas}       onEdit={openEdit} onDeleted={refresh} />}
+      {tab === "bajante"       && <BajantesTable       data={filtered.bajantes}     onEdit={openEdit} onDeleted={refresh} />}
+      {tab === "cumbrera"      && <CumbrerasTable      data={filtered.cumbreras}    onEdit={openEdit} onDeleted={refresh} />}
+      {tab === "cono"          && <ConosTable          data={filtered.conos}        onEdit={openEdit} onDeleted={refresh} />}
+      {tab === "tornillo"      && <TornillosTable      data={filtered.tornillos}    onEdit={openEdit} onDeleted={refresh} />}
+      {tab === "duretane"      && <DuretanesTable      data={filtered.duretanes}    onEdit={openEdit} onDeleted={refresh} />}
+      {tab === "herramienta"   && <HerramientasTable   data={filtered.herramientas} onEdit={openEdit} onDeleted={refresh} />}
+      {tab === "otro_material" && <OtrosTable          data={filtered.otros}        onEdit={openEdit} onDeleted={refresh} />}
 
       {modal.open && (
         <ItemFormModal type={tab} initialData={modal.data} onClose={() => setModal({ open: false })} onSaved={refresh} />

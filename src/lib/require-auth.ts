@@ -1,7 +1,12 @@
 import { auth } from "@clerk/nextjs/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 
-export async function requireAuth() {
+export interface AuthUser {
+  id: string;
+  role: "admin" | "operario";
+}
+
+export async function requireAuth(): Promise<AuthUser | null> {
   const { userId } = await auth();
   if (!userId) return null;
 
@@ -11,5 +16,20 @@ export async function requireAuth() {
     { onConflict: "id", ignoreDuplicates: true }
   );
 
-  return { id: userId };
+  const { data: profile } = await sb
+    .from("profiles")
+    .select("role")
+    .eq("id", userId)
+    .single();
+
+  return {
+    id: userId,
+    role: (profile?.role as "admin" | "operario") ?? "operario",
+  };
+}
+
+export async function requireAdmin(): Promise<AuthUser | null> {
+  const user = await requireAuth();
+  if (!user || user.role !== "admin") return null;
+  return user;
 }

@@ -3,11 +3,32 @@ export const dynamic = "force-dynamic";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { getSales } from "@/modules/sales";
+import type { SaleFilters, VentaEstado, Pais } from "@/modules/sales";
 import { TopBar } from "@/components/layout/TopBar";
 import { VentasClient } from "./VentasClient";
 
-export default async function VentasPage() {
-  const ventas = await getSales();
+interface Props {
+  searchParams: Promise<{
+    desde?: string;
+    hasta?: string;
+    estado?: string;
+    pais?: string;
+    q?: string;
+  }>;
+}
+
+export default async function VentasPage({ searchParams }: Props) {
+  const sp = await searchParams;
+
+  const filters: SaleFilters = {
+    desde:  sp.desde  || undefined,
+    hasta:  sp.hasta  || undefined,
+    estado: (sp.estado as VentaEstado) || undefined,
+    pais:   (sp.pais   as Pais)        || undefined,
+    q:      sp.q      || undefined,
+  };
+
+  const ventas = await getSales(filters);
 
   return (
     <div>
@@ -19,7 +40,7 @@ export default async function VentasPage() {
           </Link>
         }
       />
-      <VentasClient ventas={ventas} />
+      <VentasClient ventas={ventas} filters={filters} />
     </div>
   );
 }

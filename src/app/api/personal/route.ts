@@ -6,6 +6,7 @@ import { requireAuth } from "@/lib/require-auth";
 export async function POST(req: NextRequest) {
   const user = await requireAuth();
   if (!user) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  if (user.role !== "admin") return NextResponse.json({ error: "Se requieren permisos de administrador" }, { status: 403 });
 
   const body = await req.json() as Omit<CreateEmpleadoInput, "created_by">;
   try {
@@ -19,6 +20,7 @@ export async function POST(req: NextRequest) {
 export async function PUT(req: NextRequest) {
   const user = await requireAuth();
   if (!user) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  if (user.role !== "admin") return NextResponse.json({ error: "Se requieren permisos de administrador" }, { status: 403 });
 
   const { id, data } = await req.json() as { id: string; data: Record<string, unknown> };
   try {
@@ -32,6 +34,7 @@ export async function PUT(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const user = await requireAuth();
   if (!user) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  if (user.role !== "admin") return NextResponse.json({ error: "Se requieren permisos de administrador" }, { status: 403 });
 
   const { id } = await req.json() as { id: string };
   try {

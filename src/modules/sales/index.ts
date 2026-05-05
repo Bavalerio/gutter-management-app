@@ -2,13 +2,13 @@
 export type {
   Venta, VentaItem, CreateVentaInput, CreateVentaItemInput, AddVentaItemInput,
   UpdateSaleHeaderInput, VentaAuditLog,
-  SaleFilters, SalesSummary, Moneda, Pais,
+  SaleFilters, SalesSummary, Moneda, Pais, VentaEstado, VentaTipo,
 } from "./types";
 
 import {
   fetchSales, fetchSaleById, insertSaleAtomic, fetchSalesSummary,
   updateSaleHeader, updateItemPrice, fetchAuditLog,
-  voidSale, addVentaItem,
+  voidSale, addVentaItem, updateVentaEstado,
 } from "./queries";
 import type { CreateVentaInput, SaleFilters } from "./types";
 
@@ -20,6 +20,7 @@ export const editSaleHeader  = updateSaleHeader;
 export const editItemPrice   = updateItemPrice;
 export const anularVenta     = voidSale;
 export const agregarLinea    = addVentaItem;
+export const cambiarEstado   = updateVentaEstado;
 
 export async function createSale(input: CreateVentaInput): Promise<string> {
   if (!input.items || input.items.length === 0) {

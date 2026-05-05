@@ -4,22 +4,24 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutDashboard, Package, ShoppingCart, TrendingUp, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { UserRole } from "@/modules/auth";
 
 const nav = [
   { href: "/dashboard",  label: "Inicio",     icon: LayoutDashboard },
   { href: "/inventario", label: "Inventario", icon: Package },
   { href: "/ventas",     label: "Ventas",     icon: ShoppingCart },
-  { href: "/finanzas",   label: "Finanzas",   icon: TrendingUp },
+  { href: "/finanzas",   label: "Finanzas",   icon: TrendingUp, adminOnly: true },
   { href: "/personal",   label: "Personal",   icon: Users },
 ];
 
-export function MobileNav() {
+export function MobileNav({ role }: { role: UserRole }) {
   const pathname = usePathname();
+  const visibleNav = nav.filter(item => !item.adminOnly || role === "admin");
 
   return (
     <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-50 safe-bottom">
       <div className="flex">
-        {nav.map(({ href, label, icon: Icon }) => {
+        {visibleNav.map(({ href, label, icon: Icon }) => {
           const active = pathname === href || pathname.startsWith(href + "/");
           return (
             <Link
