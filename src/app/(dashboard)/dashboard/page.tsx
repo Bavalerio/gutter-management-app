@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic";
+
 import { Package, ShoppingCart, TrendingUp, TrendingDown } from "lucide-react";
 import { getDashboardData } from "@/modules/dashboard";
 import { TopBar } from "@/components/layout/TopBar";
