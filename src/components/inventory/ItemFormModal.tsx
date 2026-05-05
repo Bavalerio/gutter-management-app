@@ -158,8 +158,8 @@ export function ItemFormModal({ type, initialData, onClose, onSaved }: Props) {
   );
 
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-end md:items-center justify-center z-50 p-4">
-      <div className="card w-full max-w-md p-6 max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 bg-black/40 flex items-end md:items-center justify-center z-[60] p-4 pb-20 md:pb-4">
+      <div className="card w-full max-w-md p-6 max-h-[80vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-semibold text-gray-900">
             {isEditing ? "Editar" : "Agregar"} {TYPE_LABELS[type]}

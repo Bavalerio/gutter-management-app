@@ -1,19 +1,15 @@
-import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { auth } from "@clerk/nextjs/server";
+import { getSupabaseAdminClient } from "@/lib/supabase/server";
 
-/**
- * Gets the authenticated user and ensures their profile row exists.
- * Returns null if not authenticated.
- */
 export async function requireAuth() {
-  const sb = await getSupabaseServerClient();
-  const { data: { user } } = await sb.auth.getUser();
-  if (!user) return null;
+  const { userId } = await auth();
+  if (!userId) return null;
 
-  // Ensure profile exists (guard against missing trigger on first login)
+  const sb = getSupabaseAdminClient();
   await sb.from("profiles").upsert(
-    { id: user.id },
+    { id: userId },
     { onConflict: "id", ignoreDuplicates: true }
   );
 
-  return user;
+  return { id: userId };
 }

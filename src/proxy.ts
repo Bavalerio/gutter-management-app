@@ -1,48 +1,21 @@
-import { createServerClient, type CookieMethodsServer } from "@supabase/ssr";
+import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 
-type SetAllParams = Parameters<NonNullable<CookieMethodsServer["setAll"]>>[0];
-import { NextResponse, type NextRequest } from "next/server";
+const isProtectedRoute = createRouteMatcher([
+  "/dashboard(.*)",
+  "/inventario(.*)",
+  "/ventas(.*)",
+  "/finanzas(.*)",
+  "/personal(.*)",
+  "/configuracion(.*)",
+  "/api/(.*)",
+]);
 
-export async function proxy(request: NextRequest) {
-  let supabaseResponse = NextResponse.next({ request });
+const isCronRoute = createRouteMatcher(["/api/reports/(.*)"]);
 
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll();
-        },
-        setAll(cookiesToSet: SetAllParams) {
-          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-          supabaseResponse = NextResponse.next({ request });
-          cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options)
-          );
-        },
-      },
-    }
-  );
-
-  const { data: { user } } = await supabase.auth.getUser();
-
-  const isLoginPage = request.nextUrl.pathname.startsWith("/login");
-
-  if (!user && !isLoginPage) {
-    const loginUrl = request.nextUrl.clone();
-    loginUrl.pathname = "/login";
-    return NextResponse.redirect(loginUrl);
-  }
-
-  if (user && isLoginPage) {
-    const dashboardUrl = request.nextUrl.clone();
-    dashboardUrl.pathname = "/dashboard";
-    return NextResponse.redirect(dashboardUrl);
-  }
-
-  return supabaseResponse;
-}
+export default clerkMiddleware(async (auth, req) => {
+  if (isCronRoute(req)) return; // cron routes use CRON_SECRET, not Clerk
+  if (isProtectedRoute(req)) await auth.protect();
+});
 
 export const config = {
   matcher: [

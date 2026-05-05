@@ -20,8 +20,8 @@ function AnularModal({
 }) {
   const [motivo, setMotivo] = useState("");
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-      <div className="card w-full max-w-sm p-6 space-y-4">
+    <div className="fixed inset-0 bg-black/40 flex items-end md:items-center justify-center z-[60] p-4 pb-20 md:pb-4">
+      <div className="card w-full max-w-sm p-6 space-y-4 max-h-[80vh] overflow-y-auto">
         <div className="flex items-center gap-2">
           <Ban size={18} className="text-red-500" />
           <h3 className="font-semibold text-gray-900">Anular factura {factura}</h3>
