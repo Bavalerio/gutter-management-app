@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  LayoutDashboard, Package, ShoppingCart, TrendingUp, Users, Settings, LogOut
+  LayoutDashboard, Package, ShoppingCart, TrendingUp, Users, FileText, Settings, LogOut
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useClerk } from "@clerk/nextjs";
@@ -17,6 +17,7 @@ const nav: NavItem[] = [
   { href: "/ventas",     label: "Ventas",     icon: ShoppingCart },
   { href: "/finanzas",   label: "Finanzas",   icon: TrendingUp, adminOnly: true },
   { href: "/personal",   label: "Personal",   icon: Users },
+  { href: "/contratos",  label: "Contratos",  icon: FileText },
 ];
 
 export function Sidebar({ role }: { role: UserRole }) {

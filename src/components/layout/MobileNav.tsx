@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Package, ShoppingCart, TrendingUp, Users } from "lucide-react";
+import { LayoutDashboard, Package, ShoppingCart, TrendingUp, Users, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/modules/auth";
 
@@ -12,6 +12,7 @@ const nav = [
   { href: "/ventas",     label: "Ventas",     icon: ShoppingCart },
   { href: "/finanzas",   label: "Finanzas",   icon: TrendingUp, adminOnly: true },
   { href: "/personal",   label: "Personal",   icon: Users },
+  { href: "/contratos",  label: "Contratos",  icon: FileText },
 ];
 
 export function MobileNav({ role }: { role: UserRole }) {

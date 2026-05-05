@@ -1,0 +1,108 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { FileDown } from "lucide-react";
+import { toast } from "sonner";
+import type { Contrato, ContratoEstado } from "@/modules/contratos";
+
+const ESTADO_COLORS: Record<ContratoEstado, string> = {
+  borrador: "text-yellow-700 bg-yellow-50 border-yellow-200",
+  firmado:  "text-green-700 bg-green-50 border-green-200",
+  cancelado: "text-red-600 bg-red-50 border-red-200",
+};
+
+const ESTADO_LABELS: Record<ContratoEstado, string> = {
+  borrador:  "Borrador",
+  firmado:   "Firmado",
+  cancelado: "Cancelado",
+};
+
+function formatMoney(amount: number, moneda: string) {
+  if (moneda === "CRC") return `₡${amount.toLocaleString("es-CR", { maximumFractionDigits: 0 })}`;
+  return `$${amount.toFixed(2)}`;
+}
+
+export function ContratosClient({ contratos: initial }: { contratos: Contrato[] }) {
+  const [contratos, setContratos] = useState(initial);
+  const [saving, setSaving] = useState<string | null>(null);
+
+  async function changeEstado(id: string, estado: ContratoEstado) {
+    setSaving(id);
+    const res = await fetch(`/api/contratos/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ estado }),
+    });
+    setSaving(null);
+    if (res.ok) {
+      setContratos(cs => cs.map(c => c.id === id ? { ...c, estado } : c));
+      toast.success("Estado actualizado");
+    } else {
+      toast.error("Error al actualizar estado");
+    }
+  }
+
+  if (contratos.length === 0) {
+    return (
+      <div className="card p-12 text-center text-gray-400 text-sm">
+        No hay contratos. <Link href="/contratos/nuevo" className="text-primary-600 underline">Crear el primero</Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="card overflow-hidden">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr>
+              {["N.°", "Cliente", "Descripción", "Monto", "Estado", ""].map(h => (
+                <th key={h} className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide bg-gray-50 border-b border-gray-200">
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {contratos.map(c => (
+              <tr key={c.id} className="border-b border-gray-100 hover:bg-gray-50">
+                <td className="px-4 py-3 font-mono text-xs text-primary-600">{c.numero}</td>
+                <td className="px-4 py-3">
+                  <div className="font-medium text-gray-800">{c.cliente_nombre}</div>
+                  {c.cliente_id_numero && (
+                    <div className="text-xs text-gray-400">{c.cliente_id_tipo?.toUpperCase()} {c.cliente_id_numero}</div>
+                  )}
+                </td>
+                <td className="px-4 py-3 text-gray-600 max-w-xs truncate">{c.descripcion}</td>
+                <td className="px-4 py-3 text-gray-800 font-medium">{formatMoney(c.monto, c.moneda)}</td>
+                <td className="px-4 py-3">
+                  <select
+                    className={`text-xs font-medium border px-2 py-1 rounded-full focus:outline-none ${ESTADO_COLORS[c.estado]}`}
+                    value={c.estado}
+                    disabled={saving === c.id}
+                    onChange={e => changeEstado(c.id, e.target.value as ContratoEstado)}
+                  >
+                    {(Object.keys(ESTADO_LABELS) as ContratoEstado[]).map(e => (
+                      <option key={e} value={e}>{ESTADO_LABELS[e]}</option>
+                    ))}
+                  </select>
+                </td>
+                <td className="px-4 py-3 text-right">
+                  <a
+                    href={`/api/contratos/${c.id}/pdf`}
+                    download
+                    className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-primary-600 transition-colors"
+                    title="Descargar PDF"
+                  >
+                    <FileDown size={14} /> PDF
+                  </a>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

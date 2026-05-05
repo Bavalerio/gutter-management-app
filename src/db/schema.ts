@@ -211,6 +211,25 @@ export const ventaAuditLog = pgTable("venta_audit_log", {
   motivo:          text("motivo"),
 });
 
+// ── Contratos ─────────────────────────────────────────────────────────────────
+export const contratos = pgTable("contratos", {
+  id:                uuid("id").primaryKey().defaultRandom(),
+  numero:            text("numero").notNull().unique(),
+  cliente_nombre:    text("cliente_nombre").notNull(),
+  cliente_id_tipo:   text("cliente_id_tipo"),
+  cliente_id_numero: text("cliente_id_numero"),
+  descripcion:       text("descripcion").notNull(),
+  monto:             numeric("monto", { precision: 12, scale: 2 }).notNull(),
+  moneda:            text("moneda").notNull().default("CRC"),
+  pais:              text("pais").notNull().default("CR"),
+  fecha_inicio:      date("fecha_inicio"),
+  fecha_fin:         date("fecha_fin"),
+  condiciones:       text("condiciones"),
+  estado:            text("estado").notNull().default("borrador"),
+  created_by:        text("created_by").references(() => profiles.id, { onDelete: "set null" }),
+  created_at:        timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 // ── Relations (for db.query API) ─────────────────────────────────────────────
 export const ventasRelations = relations(ventas, ({ many }) => ({
   venta_items: many(ventaItems),
