@@ -9,7 +9,7 @@ import type {
   Lamina, Tornillo, Duretane,
   Canoa, Bajante, Cumbrera, Cono, OtroMaterial,
 } from "@/modules/inventory";
-import type { CreateVentaItemInput, Moneda, Pais } from "@/modules/sales";
+import type { CreateVentaItemInput, Moneda, Pais, VentaTipo } from "@/modules/sales";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -71,6 +71,7 @@ export function NuevaVentaForm({ laminas, tornillos, duretanes, canoas, bajantes
   const [moneda, setMoneda] = useState<Moneda>("CRC");
   const [pais, setPais] = useState<Pais>("CR");
   const [notas, setNotas] = useState("");
+  const [tipo, setTipo] = useState<VentaTipo>("factura");
   const [items, setItems] = useState<LineItem[]>([newLineItem()]);
 
   // Build flat options list for each physical type
@@ -140,6 +141,7 @@ export function NuevaVentaForm({ laminas, tornillos, duretanes, canoas, bajantes
       moneda,
       pais,
       notas: notas || undefined,
+      tipo,
       items: items.map((i): CreateVentaItemInput => ({
         item_type: i.item_type as CreateVentaItemInput["item_type"],
         item_id: isPhysical(i.item_type) ? i.item_id : undefined,
@@ -195,6 +197,13 @@ export function NuevaVentaForm({ laminas, tornillos, duretanes, canoas, bajantes
             <select className="input" value={moneda} onChange={e => setMoneda(e.target.value as Moneda)}>
               <option value="CRC">Colones (₡ CRC)</option>
               <option value="USD">Dólares ($ USD)</option>
+            </select>
+          </div>
+          <div>
+            <label className="label">Tipo de documento</label>
+            <select className="input" value={tipo} onChange={e => setTipo(e.target.value as VentaTipo)}>
+              <option value="factura">Factura</option>
+              <option value="proforma">Proforma</option>
             </select>
           </div>
         </div>

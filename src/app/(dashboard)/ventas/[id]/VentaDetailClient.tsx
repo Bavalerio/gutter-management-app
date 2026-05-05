@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, X, Check, ChevronDown, ChevronUp, Plus, Ban } from "lucide-react";
+import { Pencil, X, Check, ChevronDown, ChevronUp, Plus, Ban, FileDown } from "lucide-react";
 import { toast } from "sonner";
 import { formatCurrency, formatDate, paisLabel } from "@/lib/utils";
 import type { Venta, VentaItem, VentaAuditLog, VentaEstado } from "@/modules/sales";
@@ -262,6 +262,15 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
             <span className="font-mono font-bold text-primary-600 text-lg">{venta.numero_factura}</span>
             <span className="text-gray-400 text-sm ml-3">{formatDate(venta.fecha)}</span>
           </div>
+          <div className="flex items-center gap-2">
+            <a
+              href={`/api/sales/${venta.id}/pdf`}
+              download
+              className="btn-secondary flex items-center gap-1.5 text-sm py-1.5"
+              title="Descargar PDF"
+            >
+              <FileDown size={13} /> PDF
+            </a>
           {!venta.anulada && (
             !editingHeader ? (
               <button onClick={() => setEditingHeader(true)} className="btn-secondary flex items-center gap-1.5 text-sm py-1.5">
@@ -276,6 +285,7 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
               </div>
             )
           )}
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-3 text-sm">
