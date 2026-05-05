@@ -10,10 +10,11 @@ const isProtectedRoute = createRouteMatcher([
   "/api/(.*)",
 ]);
 
+const isCronRoute = createRouteMatcher(["/api/reports/(.*)"]);
+
 export default clerkMiddleware(async (auth, req) => {
-  if (isProtectedRoute(req)) {
-    await auth.protect();
-  }
+  if (isCronRoute(req)) return; // cron routes use CRON_SECRET, not Clerk
+  if (isProtectedRoute(req)) await auth.protect();
 });
 
 export const config = {

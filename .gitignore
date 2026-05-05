@@ -37,3 +37,5 @@ next-env.d.ts
 # Supabase local
 supabase/.branches
 supabase/.temp
+/docs
+.claude
