@@ -1,0 +1,108 @@
+{
+  "nav": {
+    "inicio": "Inicio",
+    "inventario": "Inventario",
+    "ventas": "Ventas",
+    "finanzas": "Finanzas",
+    "personal": "Personal",
+    "contratos": "Contratos",
+    "configuracion": "Configuración",
+    "salir": "Salir"
+  },
+  "common": {
+    "guardar": "Guardar",
+    "cancelar": "Cancelar",
+    "editar": "Editar",
+    "eliminar": "Eliminar",
+    "nuevo": "Nuevo",
+    "descargar": "Descargar",
+    "cargando": "Cargando…",
+    "guardando": "Guardando…",
+    "sinResultados": "Sin resultados",
+    "pais": "País",
+    "moneda": "Moneda",
+    "fecha": "Fecha",
+    "notas": "Notas",
+    "estado": "Estado",
+    "total": "Total",
+    "subtotal": "Subtotal",
+    "cliente": "Cliente",
+    "nombre": "Nombre",
+    "telefono": "Teléfono",
+    "descripcion": "Descripción",
+    "monto": "Monto",
+    "buscar": "Buscar…",
+    "desde": "Desde",
+    "hasta": "Hasta",
+    "filtrar": "Filtrar",
+    "limpiar": "Limpiar",
+    "costaRica": "Costa Rica",
+    "panama": "Panamá"
+  },
+  "ventas": {
+    "title": "Ventas",
+    "nueva": "Nueva venta",
+    "factura": "Factura",
+    "proforma": "Proforma",
+    "tipo": "Tipo",
+    "numeroFactura": "N.° Factura",
+    "estados": {
+      "pendiente": "Pendiente",
+      "pagada": "Pagada",
+      "abono": "Abono",
+      "anulada": "Anulada"
+    },
+    "sinVentas": "No hay ventas registradas.",
+    "anulada": "Factura anulada",
+    "artículos": "Artículos",
+    "agregarLinea": "Agregar línea",
+    "historialCambios": "Historial de cambios",
+    "sinModificaciones": "Sin modificaciones registradas."
+  },
+  "inventario": {
+    "title": "Inventario",
+    "buscarInventario": "Buscar en inventario…"
+  },
+  "finanzas": {
+    "title": "Finanzas",
+    "ingreso": "Ingreso",
+    "egreso": "Egreso",
+    "balance": "Balance"
+  },
+  "personal": {
+    "title": "Personal",
+    "buscarEmpleado": "Buscar empleado…"
+  },
+  "contratos": {
+    "title": "Contratos",
+    "nuevo": "Nuevo contrato",
+    "estados": {
+      "borrador": "Borrador",
+      "firmado": "Firmado",
+      "cancelado": "Cancelado"
+    }
+  },
+  "configuracion": {
+    "title": "Configuración",
+    "perfil": "Perfil",
+    "correo": "Correo electrónico",
+    "rol": "Rol",
+    "nombreCompleto": "Nombre completo",
+    "paisDefault": "País por defecto",
+    "guardarPerfil": "Guardar perfil",
+    "administracion": "Administración",
+    "gestionarUsuarios": "Gestionar usuarios",
+    "idioma": "Idioma"
+  },
+  "usuarios": {
+    "title": "Gestión de usuarios",
+    "usuario": "Usuario",
+    "miembroDesde": "Miembro desde",
+    "sinNombre": "Sin nombre",
+    "rolActualizado": "Rol actualizado",
+    "roles": {
+      "admin": "Admin",
+      "operario": "Operario"
+    }
+  }
+}

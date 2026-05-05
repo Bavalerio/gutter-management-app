@@ -4,25 +4,30 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutDashboard, Package, ShoppingCart, TrendingUp, Users, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 import type { UserRole } from "@/modules/auth";
 
-const nav = [
-  { href: "/dashboard",  label: "Inicio",     icon: LayoutDashboard },
-  { href: "/inventario", label: "Inventario", icon: Package },
-  { href: "/ventas",     label: "Ventas",     icon: ShoppingCart },
-  { href: "/finanzas",   label: "Finanzas",   icon: TrendingUp, adminOnly: true },
-  { href: "/personal",   label: "Personal",   icon: Users },
-  { href: "/contratos",  label: "Contratos",  icon: FileText },
+type NavKey = "inicio" | "inventario" | "ventas" | "finanzas" | "personal" | "contratos";
+type NavItem = { href: string; key: NavKey; icon: React.ElementType; adminOnly?: boolean };
+
+const nav: NavItem[] = [
+  { href: "/dashboard",  key: "inicio",     icon: LayoutDashboard },
+  { href: "/inventario", key: "inventario", icon: Package },
+  { href: "/ventas",     key: "ventas",     icon: ShoppingCart },
+  { href: "/finanzas",   key: "finanzas",   icon: TrendingUp, adminOnly: true },
+  { href: "/personal",   key: "personal",   icon: Users },
+  { href: "/contratos",  key: "contratos",  icon: FileText },
 ];
 
 export function MobileNav({ role }: { role: UserRole }) {
   const pathname = usePathname();
+  const t = useTranslations("nav");
   const visibleNav = nav.filter(item => !item.adminOnly || role === "admin");
 
   return (
     <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-50 safe-bottom">
       <div className="flex">
-        {visibleNav.map(({ href, label, icon: Icon }) => {
+        {visibleNav.map(({ href, key, icon: Icon }) => {
           const active = pathname === href || pathname.startsWith(href + "/");
           return (
             <Link
@@ -34,7 +39,7 @@ export function MobileNav({ role }: { role: UserRole }) {
               )}
             >
               <Icon size={20} strokeWidth={active ? 2.5 : 1.8} />
-              {label}
+              {t(key)}
             </Link>
           );
         })}

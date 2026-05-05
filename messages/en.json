@@ -1,0 +1,108 @@
+{
+  "nav": {
+    "inicio": "Home",
+    "inventario": "Inventory",
+    "ventas": "Sales",
+    "finanzas": "Finance",
+    "personal": "Staff",
+    "contratos": "Contracts",
+    "configuracion": "Settings",
+    "salir": "Log out"
+  },
+  "common": {
+    "guardar": "Save",
+    "cancelar": "Cancel",
+    "editar": "Edit",
+    "eliminar": "Delete",
+    "nuevo": "New",
+    "descargar": "Download",
+    "cargando": "Loading…",
+    "guardando": "Saving…",
+    "sinResultados": "No results",
+    "pais": "Country",
+    "moneda": "Currency",
+    "fecha": "Date",
+    "notas": "Notes",
+    "estado": "Status",
+    "total": "Total",
+    "subtotal": "Subtotal",
+    "cliente": "Client",
+    "nombre": "Name",
+    "telefono": "Phone",
+    "descripcion": "Description",
+    "monto": "Amount",
+    "buscar": "Search…",
+    "desde": "From",
+    "hasta": "To",
+    "filtrar": "Filter",
+    "limpiar": "Clear",
+    "costaRica": "Costa Rica",
+    "panama": "Panama"
+  },
+  "ventas": {
+    "title": "Sales",
+    "nueva": "New sale",
+    "factura": "Invoice",
+    "proforma": "Proforma",
+    "tipo": "Type",
+    "numeroFactura": "Invoice #",
+    "estados": {
+      "pendiente": "Pending",
+      "pagada": "Paid",
+      "abono": "Partial",
+      "anulada": "Voided"
+    },
+    "sinVentas": "No sales recorded.",
+    "anulada": "Invoice voided",
+    "artículos": "Items",
+    "agregarLinea": "Add line",
+    "historialCambios": "Change history",
+    "sinModificaciones": "No changes recorded."
+  },
+  "inventario": {
+    "title": "Inventory",
+    "buscarInventario": "Search inventory…"
+  },
+  "finanzas": {
+    "title": "Finance",
+    "ingreso": "Income",
+    "egreso": "Expense",
+    "balance": "Balance"
+  },
+  "personal": {
+    "title": "Staff",
+    "buscarEmpleado": "Search employee…"
+  },
+  "contratos": {
+    "title": "Contracts",
+    "nuevo": "New contract",
+    "estados": {
+      "borrador": "Draft",
+      "firmado": "Signed",
+      "cancelado": "Cancelled"
+    }
+  },
+  "configuracion": {
+    "title": "Settings",
+    "perfil": "Profile",
+    "correo": "Email",
+    "rol": "Role",
+    "nombreCompleto": "Full name",
+    "paisDefault": "Default country",
+    "guardarPerfil": "Save profile",
+    "administracion": "Administration",
+    "gestionarUsuarios": "Manage users",
+    "idioma": "Language"
+  },
+  "usuarios": {
+    "title": "User management",
+    "usuario": "User",
+    "miembroDesde": "Member since",
+    "sinNombre": "No name",
+    "rolActualizado": "Role updated",
+    "roles": {
+      "admin": "Admin",
+      "operario": "Operator"
+    }
+  }
+}
