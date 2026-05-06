@@ -16,6 +16,7 @@ export interface AsistenciaRecord {
   personal_id: string;
   fecha: string; // YYYY-MM-DD
   presente: boolean;
+  valor: number;  // 0 = absent, 0.5 = half day, 1 = full day
   notas: string | null;
   created_by: string | null;
   created_at: string;

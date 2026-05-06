@@ -142,7 +142,7 @@ export function PersonalClient() {
   const [data, setData]     = useState<WeeklyAttendance | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const [attendanceMap, setAttendanceMap] = useState<Record<string, boolean>>({});
+  const [attendanceMap, setAttendanceMap] = useState<Record<string, number>>({});
   const [modal, setModal] = useState<"add" | Empleado | null>(null);
   const [searchQ, setSearchQ] = useState("");
 
@@ -160,8 +160,8 @@ export function PersonalClient() {
     if (res.ok) {
       const d = await res.json() as WeeklyAttendance;
       setData(d);
-      const map: Record<string, boolean> = {};
-      d.records.forEach((r: AsistenciaRecord) => { map[`${r.personal_id}_${r.fecha}`] = r.presente; });
+      const map: Record<string, number> = {};
+      d.records.forEach((r: AsistenciaRecord) => { map[`${r.personal_id}_${r.fecha}`] = r.valor ?? (r.presente ? 1 : 0); });
       setAttendanceMap(map);
     }
     setLoading(false);
@@ -174,15 +174,16 @@ export function PersonalClient() {
 
   async function toggleDay(personalId: string, fecha: string) {
     const key = `${personalId}_${fecha}`;
-    const current = attendanceMap[key] ?? false;
-    const next = !current;
+    const current = attendanceMap[key] ?? 0;
+    // Cycle: 0 (absent) → 1 (full) → 0.5 (half) → 0
+    const next = current === 0 ? 1 : current === 1 ? 0.5 : 0;
 
     setAttendanceMap(prev => ({ ...prev, [key]: next }));
 
     const res = await fetch("/api/asistencia", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ personal_id: personalId, fecha, presente: next }),
+      body: JSON.stringify({ personal_id: personalId, fecha, valor: next }),
     });
 
     if (!res.ok) {
@@ -221,8 +222,8 @@ export function PersonalClient() {
     return empleados
       .filter(emp => emp.moneda === moneda)
       .reduce((sum, emp) => {
-        const dias = weekDates.filter(d => attendanceMap[`${emp.id}_${toYMD(d)}`]).length;
-        return sum + emp.salario * (dias / 6);
+        const valorTotal = weekDates.reduce((s, d) => s + (attendanceMap[`${emp.id}_${toYMD(d)}`] ?? 0), 0);
+        return sum + emp.salario * (valorTotal / 6);
       }, 0);
   }
 
@@ -282,9 +283,10 @@ export function PersonalClient() {
               <tr><td colSpan={10} className="text-center py-8 text-gray-400">{t("sinEmpleados")}</td></tr>
             ) : (
               empleados.map(emp => {
-                const diasPresente = weekDates.filter(d => attendanceMap[`${emp.id}_${toYMD(d)}`]).length;
-                const salarioSemana = emp.salario * (diasPresente / 6);
+                const valorTotal = weekDates.reduce((s, d) => s + (attendanceMap[`${emp.id}_${toYMD(d)}`] ?? 0), 0);
+                const salarioSemana = emp.salario * (valorTotal / 6);
                 const moneda = (emp.moneda ?? "CRC") as "CRC" | "USD";
+                const diasLabel = Number.isInteger(valorTotal) ? `${valorTotal}/6` : `${valorTotal}/6`;
                 return (
                   <tr key={emp.id} className="border-b border-gray-50 hover:bg-gray-50/50">
                     <td className="px-4 py-3">
@@ -303,29 +305,30 @@ export function PersonalClient() {
                     {weekDates.map((d, i) => {
                       const ymd = toYMD(d);
                       const key = `${emp.id}_${ymd}`;
-                      const presente = attendanceMap[key] ?? false;
+                      const valor = attendanceMap[key] ?? 0;
                       return (
                         <td key={i} className="text-center px-3 py-3">
                           <button
                             onClick={() => toggleDay(emp.id, ymd)}
+                            title={valor === 1 ? "Día completo" : valor === 0.5 ? "Medio día" : "Ausente"}
                             className={`w-8 h-8 rounded-full text-xs font-bold transition-colors ${
-                              presente
-                                ? "bg-green-100 text-green-700 hover:bg-green-200"
-                                : "bg-gray-100 text-gray-400 hover:bg-gray-200"
+                              valor === 1   ? "bg-green-100 text-green-700 hover:bg-green-200" :
+                              valor === 0.5 ? "bg-yellow-100 text-yellow-700 hover:bg-yellow-200" :
+                                             "bg-gray-100 text-gray-400 hover:bg-gray-200"
                             }`}
                           >
-                            {presente ? "✓" : "–"}
+                            {valor === 1 ? "✓" : valor === 0.5 ? "½" : "–"}
                           </button>
                         </td>
                       );
                     })}
                     <td className="text-center px-3 py-3">
                       <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                        diasPresente === 6 ? "bg-green-100 text-green-700" :
-                        diasPresente === 0 ? "bg-gray-100 text-gray-500" :
-                                             "bg-yellow-100 text-yellow-700"
+                        valorTotal === 6 ? "bg-green-100 text-green-700" :
+                        valorTotal === 0 ? "bg-gray-100 text-gray-500" :
+                                          "bg-yellow-100 text-yellow-700"
                       }`}>
-                        {diasPresente}/6
+                        {diasLabel}
                       </span>
                     </td>
                     <td className="text-right px-4 py-3 font-medium text-gray-900">
