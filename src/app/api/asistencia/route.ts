@@ -21,19 +21,24 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// POST /api/asistencia — toggle a day for an employee
+// POST /api/asistencia — set attendance value for a day
+// valor: 0 = absent, 0.5 = half day, 1 = full day
 export async function POST(req: NextRequest) {
   const { userId } = await auth();
   if (!userId) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
 
-  const { personal_id, fecha, presente } = await req.json() as {
+  const { personal_id, fecha, valor } = await req.json() as {
     personal_id: string;
     fecha: string;
-    presente: boolean;
+    valor: number;
   };
 
+  if (![0, 0.5, 1].includes(valor)) {
+    return NextResponse.json({ error: "valor debe ser 0, 0.5 o 1" }, { status: 400 });
+  }
+
   try {
-    const record = await upsertAsistencia(personal_id, fecha, presente, userId);
+    const record = await upsertAsistencia(personal_id, fecha, valor, userId);
     return NextResponse.json(record);
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 400 });

@@ -14,6 +14,7 @@ function toEmpleado(r: typeof schema.personal.$inferSelect): Empleado {
 function toAsistencia(r: typeof schema.asistencia.$inferSelect): AsistenciaRecord {
   return {
     ...r,
+    valor: Number(r.valor ?? (r.presente ? 1 : 0)),
     created_at: r.created_at.toISOString(),
   };
 }
@@ -74,15 +75,16 @@ export async function fetchWeekAttendance(weekStart: string): Promise<Asistencia
 export async function upsertAsistencia(
   personalId: string,
   fecha: string,
-  presente: boolean,
+  valor: number,
   createdBy: string,
 ): Promise<AsistenciaRecord> {
+  const presente = valor > 0;
   const rows = await db
     .insert(schema.asistencia)
-    .values({ personal_id: personalId, fecha, presente, created_by: createdBy })
+    .values({ personal_id: personalId, fecha, presente, valor: String(valor), created_by: createdBy })
     .onConflictDoUpdate({
       target: [schema.asistencia.personal_id, schema.asistencia.fecha],
-      set: { presente, created_by: createdBy },
+      set: { presente, valor: String(valor), created_by: createdBy },
     })
     .returning();
   return toAsistencia(rows[0]);

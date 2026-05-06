@@ -145,8 +145,8 @@ export async function GET(req: NextRequest) {
       )),
   ]);
 
-  const attMap: Record<string, boolean> = {};
-  asistenciaRows.forEach(a => { attMap[`${a.personal_id}_${a.fecha}`] = a.presente; });
+  const attMap: Record<string, number> = {};
+  asistenciaRows.forEach(a => { attMap[`${a.personal_id}_${a.fecha}`] = Number(a.valor ?? (a.presente ? 1 : 0)); });
 
   const weekDays: string[] = [];
   for (let i = 0; i < 6; i++) {
@@ -178,8 +178,8 @@ export async function GET(req: NextRequest) {
   const empleadosDetalle: EmpDetalle[] = empleados.map(emp => {
     const salario = Number(emp.salario);
     const moneda = emp.moneda ?? "CRC";
-    const presencias = weekDays.map(d => attMap[`${emp.id}_${d}`] ?? false);
-    const dias = presencias.filter(Boolean).length;
+    const valores = weekDays.map(d => attMap[`${emp.id}_${d}`] ?? 0);
+    const dias = valores.reduce((sum, v) => sum + v, 0);
     const pagado = salario * (dias / 6);
     if (moneda === "USD") totalSalariosUSD += pagado;
     else totalSalariosCRC += pagado;
@@ -257,19 +257,22 @@ export async function GET(req: NextRequest) {
   ]), GREEN);
 
   empleadosDetalle.forEach((emp, i) => {
-    const presencias = weekDays.map(d => attMap[`${emp.id}_${d}`] ?? false);
+    const valores = weekDays.map(d => attMap[`${emp.id}_${d}`] ?? 0);
     const isCRC = emp.moneda === "CRC";
+    const diasLabel = Number.isInteger(emp.dias) ? `${emp.dias}/6` : `${emp.dias}/6`;
     const row = wsP.addRow([
       emp.nombre, emp.puesto, emp.pais,
-      ...presencias.map(p => (p ? "✓" : "—")),
-      `${emp.dias}/6`,
+      ...valores.map(v => v === 1 ? "✓" : v === 0.5 ? "½" : "—"),
+      diasLabel,
       emp.pagado,
     ]);
     styleDataRow(row, i % 2 === 0);
-    presencias.forEach((p, ci) => {
+    valores.forEach((v, ci) => {
       const cell = row.getCell(4 + ci);
       cell.alignment = { horizontal: "center" };
-      cell.font = { color: { argb: p ? "FF166534" : "FF9CA3AF" }, bold: p };
+      if (v === 1)   { cell.font = { color: { argb: "FF166534" }, bold: true }; }
+      else if (v === 0.5) { cell.font = { color: { argb: "FFB45309" }, bold: true }; }
+      else           { cell.font = { color: { argb: "FF9CA3AF" } }; }
     });
     row.getCell(3).alignment  = { horizontal: "center" };
     row.getCell(10).alignment = { horizontal: "center" };

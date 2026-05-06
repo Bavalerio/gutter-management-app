@@ -213,6 +213,7 @@ export const asistencia = pgTable("asistencia", {
   personal_id: uuid("personal_id").notNull().references(() => personal.id, { onDelete: "cascade" }),
   fecha:       date("fecha").notNull(),
   presente:    boolean("presente").notNull().default(false),
+  valor:       numeric("valor", { precision: 3, scale: 1 }).notNull().default("1"),
   notas:       text("notas"),
   created_by:  text("created_by").references(() => profiles.id, { onDelete: "set null" }),
   created_at:  timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
