@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard, Package, ShoppingCart, TrendingUp, Users, FileText, Settings, LogOut, Contact
@@ -38,10 +39,10 @@ export function Sidebar({ role }: { role: UserRole }) {
 
   return (
     <aside className="hidden md:flex flex-col w-56 bg-white border-r border-gray-200 min-h-screen">
-      <div className="px-4 py-5 border-b border-gray-100 flex items-center justify-between">
+      <div className="px-4 py-4 border-b border-gray-100 flex items-center justify-between">
         <div>
-          <span className="text-base font-bold text-gray-900">DS Valerio</span>
-          <p className="text-xs text-gray-400 mt-0.5">Control Industrial</p>
+          <span className="text-base font-bold text-gray-900">{t("app-name")}</span>
+          <p className="text-xs text-gray-400 mt-0.5">{t("app-paragraph")}</p>
         </div>
         <LanguageSwitcher />
       </div>

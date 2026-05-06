@@ -4,25 +4,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, X, Check, ChevronDown, ChevronUp, Plus, Ban, FileDown } from "lucide-react";
 import { toast } from "sonner";
+import { useTranslations } from "next-intl";
 import { formatCurrency, formatDate, paisLabel } from "@/lib/utils";
 import type { Venta, VentaItem, VentaAuditLog, VentaEstado } from "@/modules/sales";
-
-// ── Constants ─────────────────────────────────────────────────────────────────
-const CAMPO_LABELS: Record<string, string> = {
-  cliente_nombre:      "Nombre cliente",
-  cliente_tel:         "Teléfono",
-  notas:               "Notas",
-  item_precio_unitario: "Precio unitario",
-  item_agregado:       "Línea agregada",
-  anulada:             "Factura anulada",
-  estado:              "Estado de pago",
-};
-
-const ESTADO_OPTIONS: { value: VentaEstado; label: string }[] = [
-  { value: "pendiente", label: "Pendiente" },
-  { value: "abono",     label: "Abono" },
-  { value: "pagada",    label: "Pagada" },
-];
 
 const ESTADO_COLORS: Record<VentaEstado, string> = {
   pendiente: "text-yellow-700 bg-yellow-50 border-yellow-200",
@@ -31,28 +15,16 @@ const ESTADO_COLORS: Record<VentaEstado, string> = {
   anulada:   "text-red-600 bg-red-50 border-red-200",
 };
 
-const ITEM_TYPES = [
-  { value: "servicio",     label: "Servicio" },
-  { value: "soldadura",    label: "Soldadura" },
-  { value: "remodelacion", label: "Remodelación" },
-  { value: "lamina",       label: "Lámina" },
-  { value: "canoa",        label: "Canoa" },
-  { value: "bajante",      label: "Bajante" },
-  { value: "cumbrera",     label: "Cumbrera" },
-  { value: "cono",         label: "Cono" },
-  { value: "tornillo",     label: "Tornillo" },
-  { value: "duretane",     label: "Duretane" },
-  { value: "otro_material", label: "Otro material" },
-];
-
 // ── Motivo modal ──────────────────────────────────────────────────────────────
 function MotivoModal({ onConfirm, onCancel }: { onConfirm: (m: string) => void; onCancel: () => void }) {
+  const t = useTranslations("ventas");
+  const tc = useTranslations("common");
   const [motivo, setMotivo] = useState("");
   return (
     <div className="fixed inset-0 bg-black/40 flex items-end md:items-center justify-center z-[60] p-4 pb-20 md:pb-4">
       <div className="card w-full max-w-sm p-6 space-y-4 max-h-[80vh] overflow-y-auto">
-        <h3 className="font-semibold text-gray-900">Motivo del cambio</h3>
-        <p className="text-sm text-gray-500">Requerido para mantener trazabilidad de modificaciones.</p>
+        <h3 className="font-semibold text-gray-900">{t("motivoCambio")}</h3>
+        <p className="text-sm text-gray-500">{t("motivoCambioDesc")}</p>
         <textarea
           className="input h-20 resize-none"
           placeholder="Ej: Error de digitación en precio original"
@@ -61,15 +33,15 @@ function MotivoModal({ onConfirm, onCancel }: { onConfirm: (m: string) => void; 
           autoFocus
         />
         <div className="flex gap-2">
-          <button onClick={onCancel} className="btn-secondary flex-1">Cancelar</button>
+          <button onClick={onCancel} className="btn-secondary flex-1">{tc("cancelar")}</button>
           <button
             onClick={() => {
-              if (!motivo.trim()) { toast.error("Ingresa un motivo"); return; }
+              if (!motivo.trim()) { toast.error(t("motivoRequerido")); return; }
               onConfirm(motivo.trim());
             }}
             className="btn-primary flex-1"
           >
-            Confirmar
+            {tc("confirmar")}
           </button>
         </div>
       </div>
@@ -84,6 +56,8 @@ interface Props {
 }
 
 export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Props) {
+  const t = useTranslations("ventas");
+  const tc = useTranslations("common");
   const router = useRouter();
   const [venta, setVenta]       = useState(initial);
   const [auditLog, setAuditLog] = useState(initialLog);
@@ -112,6 +86,36 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
   const [addPrice, setAddPrice]       = useState("");
   const [savingLine, setSavingLine]   = useState(false);
 
+  const campoLabels: Record<string, string> = {
+    cliente_nombre:      t("campoLabels.cliente_nombre"),
+    cliente_tel:         t("campoLabels.cliente_tel"),
+    notas:               t("campoLabels.notas"),
+    item_precio_unitario: t("campoLabels.item_precio_unitario"),
+    item_agregado:       t("campoLabels.item_agregado"),
+    anulada:             t("campoLabels.anulada"),
+    estado:              t("campoLabels.estado"),
+  };
+
+  const estadoOptions: { value: VentaEstado; label: string }[] = [
+    { value: "pendiente", label: t("estados.pendiente") },
+    { value: "abono",     label: t("estados.abono") },
+    { value: "pagada",    label: t("estados.pagada") },
+  ];
+
+  const itemTypes = [
+    { value: "servicio",      label: t("itemTypes.servicio") },
+    { value: "soldadura",     label: t("itemTypes.soldadura") },
+    { value: "remodelacion",  label: t("itemTypes.remodelacion") },
+    { value: "lamina",        label: t("itemTypes.lamina") },
+    { value: "canoa",         label: t("itemTypes.canoa") },
+    { value: "bajante",       label: t("itemTypes.bajante") },
+    { value: "cumbrera",      label: t("itemTypes.cumbrera") },
+    { value: "cono",          label: t("itemTypes.cono") },
+    { value: "tornillo",      label: t("itemTypes.tornillo") },
+    { value: "duretane",      label: t("itemTypes.duretane") },
+    { value: "otro_material", label: t("itemTypes.otro_material") },
+  ];
+
   async function changeEstado(estado: VentaEstado) {
     setSavingEstado(true);
     const res = await fetch(`/api/sales/${venta.id}`, {
@@ -122,12 +126,12 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
     setSavingEstado(false);
     if (res.ok) {
       setVenta(v => ({ ...v, estado }));
-      toast.success("Estado actualizado");
+      toast.success(t("estadoActualizado"));
       reloadAuditLog();
       router.refresh();
     } else {
       const j = await res.json();
-      toast.error(j.error ?? "Error al cambiar estado");
+      toast.error(j.error ?? t("errorCambiarEstado"));
     }
   }
 
@@ -141,7 +145,6 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
     if (res.ok) setAuditLog(await res.json());
   }
 
-  // ── Header save ──
   async function saveHeader() {
     setSavingHeader(true);
     const res = await fetch(`/api/sales/${venta.id}`, {
@@ -165,20 +168,19 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
         notas:          hNotas.trim() || null,
       }));
       setEditingHeader(false);
-      toast.success("Datos actualizados");
+      toast.success(t("datosActualizados"));
       reloadAuditLog();
       router.refresh();
     } else {
       const j = await res.json();
-      toast.error(j.error ?? "Error al guardar");
+      toast.error(j.error ?? t("errorGuardar"));
     }
   }
 
-  // ── Item price save (after motivo) ──
   async function saveItemPrice(motivo: string) {
     if (!pendingItemId) return;
     const price = parseFloat(newPrice);
-    if (isNaN(price) || price < 0) { toast.error("Precio inválido"); return; }
+    if (isNaN(price) || price < 0) { toast.error(t("precioInvalido")); return; }
 
     const res = await fetch(`/api/sales/${venta.id}`, {
       method: "PATCH",
@@ -191,22 +193,21 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
 
     if (res.ok) {
       await reloadVenta();
-      toast.success("Precio actualizado");
+      toast.success(t("estadoActualizado"));
       reloadAuditLog();
       router.refresh();
     } else {
       const j = await res.json();
-      toast.error(j.error ?? "Error al guardar");
+      toast.error(j.error ?? t("errorGuardar"));
     }
   }
 
-  // ── Add line save ──
   async function saveAddLine() {
     const qty   = parseFloat(addQty);
     const price = parseFloat(addPrice);
-    if (!addDesc.trim())       { toast.error("La descripción es requerida"); return; }
-    if (isNaN(qty)  || qty  <= 0) { toast.error("Cantidad inválida"); return; }
-    if (isNaN(price) || price < 0) { toast.error("Precio inválido"); return; }
+    if (!addDesc.trim())           { toast.error(t("descRequerida")); return; }
+    if (isNaN(qty)  || qty  <= 0)  { toast.error(t("cantInvalida")); return; }
+    if (isNaN(price) || price < 0) { toast.error(t("precioInvalido")); return; }
 
     setSavingLine(true);
     const res = await fetch(`/api/sales/${venta.id}/items`, {
@@ -226,11 +227,11 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
       reloadAuditLog();
       setShowAddLine(false);
       setAddDesc(""); setAddQty("1"); setAddPrice(""); setAddType("servicio");
-      toast.success("Línea agregada");
+      toast.success(t("lineaAgregadaOk"));
       router.refresh();
     } else {
       const j = await res.json();
-      toast.error(j.error ?? "Error al agregar línea");
+      toast.error(j.error ?? t("errorAgregarLinea"));
     }
   }
 
@@ -244,7 +245,7 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
         <div className="flex items-start gap-3 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
           <Ban size={18} className="text-red-500 mt-0.5 shrink-0" />
           <div>
-            <p className="text-sm font-semibold text-red-700">Factura anulada</p>
+            <p className="text-sm font-semibold text-red-700">{t("anulada")}</p>
             {venta.anulada_at && (
               <p className="text-xs text-red-500 mt-0.5">
                 {new Date(venta.anulada_at).toLocaleString("es-CR")}
@@ -267,20 +268,20 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
               href={`/api/sales/${venta.id}/pdf`}
               download
               className="btn-secondary flex items-center gap-1.5 text-sm py-1.5"
-              title="Descargar PDF"
+              title={tc("descargar") + " PDF"}
             >
               <FileDown size={13} /> PDF
             </a>
           {!venta.anulada && (
             !editingHeader ? (
               <button onClick={() => setEditingHeader(true)} className="btn-secondary flex items-center gap-1.5 text-sm py-1.5">
-                <Pencil size={13} /> Editar datos
+                <Pencil size={13} /> {t("editarDatos")}
               </button>
             ) : (
               <div className="flex gap-2">
                 <button onClick={() => setEditingHeader(false)} className="btn-secondary p-1.5"><X size={14} /></button>
                 <button onClick={saveHeader} disabled={savingHeader} className="btn-primary flex items-center gap-1 text-sm py-1.5 px-3">
-                  <Check size={13} /> {savingHeader ? "Guardando..." : "Guardar"}
+                  <Check size={13} /> {savingHeader ? tc("guardando") : tc("guardar")}
                 </button>
               </div>
             )
@@ -290,29 +291,29 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
 
         <div className="grid grid-cols-2 gap-3 text-sm">
           <div>
-            <label className="label">Cliente</label>
+            <label className="label">{tc("cliente")}</label>
             {editingHeader && !venta.anulada
-              ? <input className="input" value={hCliente} onChange={e => setHCliente(e.target.value)} placeholder="Nombre del cliente" />
+              ? <input className="input" value={hCliente} onChange={e => setHCliente(e.target.value)} placeholder={tc("nombre")} />
               : <p className="py-1 text-gray-700">{venta.cliente_nombre ?? <span className="text-gray-400">—</span>}</p>
             }
           </div>
           <div>
-            <label className="label">Teléfono</label>
+            <label className="label">{tc("telefono")}</label>
             {editingHeader && !venta.anulada
               ? <input className="input" value={hTel} onChange={e => setHTel(e.target.value)} placeholder="8888-0000" />
               : <p className="py-1 text-gray-700">{venta.cliente_tel ?? <span className="text-gray-400">—</span>}</p>
             }
           </div>
           <div>
-            <label className="label">País</label>
+            <label className="label">{tc("pais")}</label>
             <p className="py-1 text-gray-700">{paisLabel(venta.pais)}</p>
           </div>
           <div>
-            <label className="label">Moneda</label>
+            <label className="label">{tc("moneda")}</label>
             <p className="py-1 text-gray-700">{venta.moneda}</p>
           </div>
           <div>
-            <label className="label">Estado de pago</label>
+            <label className="label">{t("estadoDePago")}</label>
             {!venta.anulada ? (
               <select
                 className={`input text-sm border font-medium ${ESTADO_COLORS[venta.estado]}`}
@@ -320,18 +321,18 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
                 disabled={savingEstado}
                 onChange={e => changeEstado(e.target.value as VentaEstado)}
               >
-                {ESTADO_OPTIONS.map(o => (
+                {estadoOptions.map(o => (
                   <option key={o.value} value={o.value}>{o.label}</option>
                 ))}
               </select>
             ) : (
               <span className={`inline-flex text-xs font-medium border px-2 py-0.5 rounded-full ${ESTADO_COLORS.anulada}`}>
-                Anulada
+                {t("estados.anulada")}
               </span>
             )}
           </div>
           <div className="col-span-2">
-            <label className="label">Notas</label>
+            <label className="label">{tc("notas")}</label>
             {editingHeader && !venta.anulada
               ? <textarea className="input h-16 resize-none" value={hNotas} onChange={e => setHNotas(e.target.value)} />
               : <p className="py-1 text-gray-700">{venta.notas ?? <span className="text-gray-400">—</span>}</p>
@@ -344,9 +345,9 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
       <div className="card overflow-hidden">
         <div className="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
           <div>
-            <h2 className="text-sm font-medium text-gray-700">Artículos</h2>
+            <h2 className="text-sm font-medium text-gray-700">{t("artículos")}</h2>
             {!venta.anulada && (
-              <p className="text-xs text-gray-400 mt-0.5">Haz clic en un precio para editarlo. Requiere motivo.</p>
+              <p className="text-xs text-gray-400 mt-0.5">{t("clicEditarPrecio")}</p>
             )}
           </div>
           {!venta.anulada && (
@@ -354,17 +355,17 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
               onClick={() => setShowAddLine(v => !v)}
               className="btn-secondary flex items-center gap-1.5 text-xs py-1.5"
             >
-              <Plus size={12} /> Agregar línea
+              <Plus size={12} /> {t("agregarLinea")}
             </button>
           )}
         </div>
         <table className="w-full text-sm">
           <thead>
             <tr className="bg-gray-50 border-b border-gray-100">
-              <th className="text-left px-4 py-2 text-xs font-medium text-gray-500">Descripción</th>
-              <th className="text-right px-3 py-2 text-xs font-medium text-gray-500">Cant.</th>
-              <th className="text-right px-3 py-2 text-xs font-medium text-gray-500">Precio unit.</th>
-              <th className="text-right px-4 py-2 text-xs font-medium text-gray-500">Subtotal</th>
+              <th className="text-left px-4 py-2 text-xs font-medium text-gray-500">{tc("descripcion")}</th>
+              <th className="text-right px-3 py-2 text-xs font-medium text-gray-500">{t("cantCorta")}</th>
+              <th className="text-right px-3 py-2 text-xs font-medium text-gray-500">{t("precioUnit")}</th>
+              <th className="text-right px-4 py-2 text-xs font-medium text-gray-500">{tc("subtotal")}</th>
             </tr>
           </thead>
           <tbody>
@@ -390,7 +391,7 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
                       <button
                         onClick={() => { setEditingItemId(item.id); setNewPrice(String(item.precio_unitario)); }}
                         className="text-right font-medium text-gray-800 hover:text-primary-600 hover:underline transition-colors"
-                        title="Clic para editar precio"
+                        title={t("clicEditarPrecio")}
                       >
                         {formatCurrency(item.precio_unitario, venta.moneda)}
                       </button>
@@ -417,13 +418,13 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
                       value={addType}
                       onChange={e => setAddType(e.target.value)}
                     >
-                      {ITEM_TYPES.map(t => (
-                        <option key={t.value} value={t.value}>{t.label}</option>
+                      {itemTypes.map(it => (
+                        <option key={it.value} value={it.value}>{it.label}</option>
                       ))}
                     </select>
                     <input
                       className="input text-xs py-1 flex-1"
-                      placeholder="Descripción"
+                      placeholder={tc("descripcion")}
                       value={addDesc}
                       onChange={e => setAddDesc(e.target.value)}
                     />
@@ -453,14 +454,14 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
                       onClick={saveAddLine}
                       disabled={savingLine}
                       className="p-1.5 text-green-600 hover:text-green-700 disabled:opacity-50"
-                      title="Guardar línea"
+                      title={tc("guardar")}
                     >
                       <Check size={15} />
                     </button>
                     <button
                       onClick={() => { setShowAddLine(false); setAddDesc(""); setAddQty("1"); setAddPrice(""); }}
                       className="p-1.5 text-gray-400 hover:text-gray-600"
-                      title="Cancelar"
+                      title={tc("cancelar")}
                     >
                       <X size={15} />
                     </button>
@@ -471,7 +472,7 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
           </tbody>
           <tfoot>
             <tr className="bg-gray-50 border-t border-gray-200">
-              <td colSpan={3} className="px-4 py-3 text-sm font-semibold text-gray-700 text-right">Total</td>
+              <td colSpan={3} className="px-4 py-3 text-sm font-semibold text-gray-700 text-right">{tc("total")}</td>
               <td className="px-4 py-3 text-right text-base font-bold text-gray-900">
                 {formatCurrency(venta.total, venta.moneda)}
               </td>
@@ -487,7 +488,7 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
           className="w-full flex items-center justify-between px-4 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
         >
           <span>
-            Historial de cambios
+            {t("historialCambios")}
             {auditLog.length > 0 && (
               <span className="ml-1 text-xs bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded-full">{auditLog.length}</span>
             )}
@@ -497,14 +498,14 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
 
         {showLog && (
           auditLog.length === 0 ? (
-            <p className="px-4 py-4 text-sm text-gray-400">Sin modificaciones registradas.</p>
+            <p className="px-4 py-4 text-sm text-gray-400">{t("sinModificaciones")}</p>
           ) : (
             <div className="divide-y divide-gray-50">
               {auditLog.map(log => (
                 <div key={log.id} className="px-4 py-3 text-sm">
                   <div className="flex items-center gap-2 mb-1">
                     <span className="font-medium text-gray-700">
-                      {log.profiles?.full_name ?? "Usuario desconocido"}
+                      {log.profiles?.full_name ?? t("usuarioDesconocido")}
                     </span>
                     <span className="text-xs text-gray-400">
                       {new Date(log.modificado_at).toLocaleString("es-CR")}
@@ -512,7 +513,7 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
                   </div>
                   <div className="text-xs text-gray-500 space-y-0.5">
                     <div>
-                      <span className="font-medium">{CAMPO_LABELS[log.campo] ?? log.campo}:</span>{" "}
+                      <span className="font-medium">{campoLabels[log.campo] ?? log.campo}:</span>{" "}
                       {log.campo === "item_agregado" || log.campo === "anulada" ? (
                         <span className="text-gray-700">{log.valor_nuevo ?? "—"}</span>
                       ) : (
@@ -524,7 +525,7 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
                       )}
                     </div>
                     {log.motivo && (
-                      <div className="text-gray-400 italic">Motivo: {log.motivo}</div>
+                      <div className="text-gray-400 italic">{t("motivoLabel")}: {log.motivo}</div>
                     )}
                   </div>
                 </div>

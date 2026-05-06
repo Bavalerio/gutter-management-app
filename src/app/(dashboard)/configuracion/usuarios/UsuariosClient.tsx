@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
+import { useTranslations } from "next-intl";
 
 interface Profile {
   id: string;
@@ -12,6 +13,8 @@ interface Profile {
 }
 
 export function UsuariosClient({ currentUserId }: { currentUserId: string }) {
+  const t = useTranslations("usuarios");
+  const tc = useTranslations("common");
   const [users, setUsers] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<string | null>(null);
@@ -33,7 +36,7 @@ export function UsuariosClient({ currentUserId }: { currentUserId: string }) {
     setSaving(null);
     if (res.ok) {
       setUsers(u => u.map(p => p.id === userId ? { ...p, role } : p));
-      toast.success("Rol actualizado");
+      toast.success(t("rolActualizado"));
     } else {
       const j = await res.json();
       toast.error(j.error ?? "Error al actualizar");
@@ -41,7 +44,7 @@ export function UsuariosClient({ currentUserId }: { currentUserId: string }) {
   }
 
   if (loading) {
-    return <div className="card p-8 text-center text-gray-400 text-sm">Cargando usuarios…</div>;
+    return <div className="card p-8 text-center text-gray-400 text-sm">{t("cargandoUsuarios")}</div>;
   }
 
   return (
@@ -50,8 +53,8 @@ export function UsuariosClient({ currentUserId }: { currentUserId: string }) {
         <table className="w-full text-sm">
           <thead>
             <tr>
-              {["Usuario", "País", "Rol", "Miembro desde", ""].map(h => (
-                <th key={h} className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide bg-gray-50 border-b border-gray-200">
+              {[t("usuario"), t("pais"), tc("estado"), t("miembroDesde"), ""].map((h, i) => (
+                <th key={i} className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide bg-gray-50 border-b border-gray-200">
                   {h}
                 </th>
               ))}
@@ -61,17 +64,19 @@ export function UsuariosClient({ currentUserId }: { currentUserId: string }) {
             {users.map(u => (
               <tr key={u.id} className="border-b border-gray-100 hover:bg-gray-50">
                 <td className="px-4 py-3">
-                  <div className="font-medium text-gray-800">{u.full_name ?? "Sin nombre"}</div>
+                  <div className="font-medium text-gray-800">{u.full_name ?? t("sinNombre")}</div>
                   <div className="text-xs text-gray-400 font-mono">{u.id.slice(0, 16)}…</div>
                 </td>
-                <td className="px-4 py-3 text-gray-600">{u.pais_default === "CR" ? "Costa Rica" : "Panamá"}</td>
+                <td className="px-4 py-3 text-gray-600">
+                  {u.pais_default === "CR" ? tc("costaRica") : tc("panama")}
+                </td>
                 <td className="px-4 py-3">
                   <span className={`text-xs font-medium px-2 py-0.5 rounded-full border ${
                     u.role === "admin"
                       ? "text-purple-700 bg-purple-50 border-purple-200"
                       : "text-gray-600 bg-gray-50 border-gray-200"
                   }`}>
-                    {u.role === "admin" ? "Admin" : "Operario"}
+                    {t(`roles.${u.role}`)}
                   </span>
                 </td>
                 <td className="px-4 py-3 text-gray-500 text-xs">
@@ -85,8 +90,8 @@ export function UsuariosClient({ currentUserId }: { currentUserId: string }) {
                       disabled={saving === u.id}
                       onChange={e => changeRole(u.id, e.target.value as "admin" | "operario")}
                     >
-                      <option value="operario">Operario</option>
-                      <option value="admin">Admin</option>
+                      <option value="operario">{t("roles.operario")}</option>
+                      <option value="admin">{t("roles.admin")}</option>
                     </select>
                   )}
                 </td>

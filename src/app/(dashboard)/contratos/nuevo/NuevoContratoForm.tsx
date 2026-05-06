@@ -3,8 +3,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { useTranslations } from "next-intl";
 
 export function NuevoContratoForm() {
+  const t = useTranslations("contratos");
+  const tc = useTranslations("common");
+  const tcl = useTranslations("clientes");
   const router = useRouter();
   const [saving, setSaving] = useState(false);
 
@@ -22,9 +26,9 @@ export function NuevoContratoForm() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const montoNum = parseFloat(monto);
-    if (!cliente.trim()) { toast.error("El nombre del cliente es requerido"); return; }
-    if (!descripcion.trim()) { toast.error("La descripción del servicio es requerida"); return; }
-    if (isNaN(montoNum) || montoNum <= 0) { toast.error("El monto debe ser mayor a 0"); return; }
+    if (!cliente.trim()) { toast.error(t("nombreCliente") + " requerido"); return; }
+    if (!descripcion.trim()) { toast.error(t("descripcionServicio") + " requerida"); return; }
+    if (isNaN(montoNum) || montoNum <= 0) { toast.error(tc("monto") + " debe ser mayor a 0"); return; }
 
     setSaving(true);
     const res = await fetch("/api/contratos", {
@@ -46,45 +50,45 @@ export function NuevoContratoForm() {
     setSaving(false);
 
     if (res.ok) {
-      toast.success("Contrato creado");
+      toast.success(t("contratoCreado"));
       router.push("/contratos");
       router.refresh();
     } else {
       const j = await res.json();
-      toast.error(j.error ?? "Error al crear contrato");
+      toast.error(j.error ?? t("errorCrear"));
     }
   }
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6 max-w-xl">
       <div className="card p-5 space-y-4">
-        <h2 className="font-medium text-gray-700 text-sm">Datos del cliente</h2>
+        <h2 className="font-medium text-gray-700 text-sm">{t("datosCliente")}</h2>
         <div>
-          <label className="label">Nombre del cliente *</label>
+          <label className="label">{t("nombreCliente")} *</label>
           <input className="input" value={cliente} onChange={e => setCliente(e.target.value)} placeholder="Juan Pérez" />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="label">Tipo de identificación</label>
+            <label className="label">{tc("tipo")}</label>
             <select className="input" value={idTipo} onChange={e => setIdTipo(e.target.value)}>
-              <option value="">— Sin ID —</option>
-              <option value="cedula">Cédula</option>
-              <option value="dimex">DIMEX</option>
-              <option value="ruc">RUC</option>
-              <option value="pasaporte">Pasaporte</option>
+              <option value="">{t("sinId")}</option>
+              <option value="cedula">{tcl("cedula")}</option>
+              <option value="dimex">{t("dimex")}</option>
+              <option value="ruc">{tcl("ruc")}</option>
+              <option value="pasaporte">{tcl("pasaporte")}</option>
             </select>
           </div>
           <div>
-            <label className="label">N.° de identificación</label>
+            <label className="label">{t("idNumero")}</label>
             <input className="input" value={idNumero} onChange={e => setIdNumero(e.target.value)} placeholder="1-2345-6789" />
           </div>
         </div>
       </div>
 
       <div className="card p-5 space-y-4">
-        <h2 className="font-medium text-gray-700 text-sm">Servicio y monto</h2>
+        <h2 className="font-medium text-gray-700 text-sm">{t("servicioMonto")}</h2>
         <div>
-          <label className="label">Descripción del servicio *</label>
+          <label className="label">{t("descripcionServicio")} *</label>
           <textarea
             className="input h-24 resize-none"
             value={descripcion}
@@ -94,7 +98,7 @@ export function NuevoContratoForm() {
         </div>
         <div className="grid grid-cols-3 gap-3">
           <div>
-            <label className="label">Monto *</label>
+            <label className="label">{tc("monto")} *</label>
             <input
               type="number" min="0" step="0.01"
               className="input"
@@ -104,22 +108,22 @@ export function NuevoContratoForm() {
             />
           </div>
           <div>
-            <label className="label">Moneda</label>
+            <label className="label">{tc("moneda")}</label>
             <select className="input" value={moneda} onChange={e => setMoneda(e.target.value)}>
               <option value="CRC">CRC (₡)</option>
               <option value="USD">USD ($)</option>
             </select>
           </div>
           <div>
-            <label className="label">País</label>
+            <label className="label">{tc("pais")}</label>
             <select className="input" value={pais} onChange={e => setPais(e.target.value)}>
-              <option value="CR">Costa Rica</option>
-              <option value="PA">Panamá</option>
+              <option value="CR">{tc("costaRica")}</option>
+              <option value="PA">{tc("panama")}</option>
             </select>
           </div>
         </div>
         <div>
-          <label className="label">Condiciones de pago</label>
+          <label className="label">{t("condicionesPago")}</label>
           <textarea
             className="input h-16 resize-none"
             value={condiciones}
@@ -130,14 +134,14 @@ export function NuevoContratoForm() {
       </div>
 
       <div className="card p-5 space-y-4">
-        <h2 className="font-medium text-gray-700 text-sm">Vigencia (opcional)</h2>
+        <h2 className="font-medium text-gray-700 text-sm">{t("vigencia")}</h2>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="label">Fecha de inicio</label>
+            <label className="label">{t("fechaInicio")}</label>
             <input type="date" className="input" value={fechaInicio} onChange={e => setFechaInicio(e.target.value)} />
           </div>
           <div>
-            <label className="label">Fecha de finalización</label>
+            <label className="label">{t("fechaFin")}</label>
             <input type="date" className="input" value={fechaFin} onChange={e => setFechaFin(e.target.value)} />
           </div>
         </div>
@@ -145,10 +149,10 @@ export function NuevoContratoForm() {
 
       <div className="flex gap-3">
         <button type="button" onClick={() => router.back()} className="btn-secondary flex-1">
-          Cancelar
+          {tc("cancelar")}
         </button>
         <button type="submit" className="btn-primary flex-1" disabled={saving}>
-          {saving ? "Creando..." : "Crear contrato"}
+          {saving ? t("creando") : t("crearContrato")}
         </button>
       </div>
     </form>

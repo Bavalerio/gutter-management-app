@@ -3,6 +3,8 @@ export interface Empleado {
   nombre: string;
   puesto: string;
   salario: number;
+  pais: string;
+  moneda: string;
   activo: boolean;
   created_by: string | null;
   created_at: string;

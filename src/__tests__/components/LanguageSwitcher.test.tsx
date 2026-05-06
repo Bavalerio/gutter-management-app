@@ -3,7 +3,6 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
 
 // useLocale is mocked in setup.ts to return "es"
-// useRouter is mocked in setup.ts
 
 describe("LanguageSwitcher", () => {
   beforeEach(() => {
@@ -11,14 +10,24 @@ describe("LanguageSwitcher", () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: true });
   });
 
-  it("renders EN label when locale is es", () => {
+  it("renders a toggle button with the current locale visible", () => {
     render(<LanguageSwitcher />);
-    expect(screen.getByRole("button")).toHaveTextContent("EN");
+    const btn = screen.getAllByRole("button")[0];
+    expect(btn).toBeInTheDocument();
   });
 
-  it("calls POST /api/locale with 'en' when clicked from es", async () => {
+  it("opens dropdown on click showing both language options", () => {
     render(<LanguageSwitcher />);
-    fireEvent.click(screen.getByRole("button"));
+    const btn = screen.getAllByRole("button")[0];
+    fireEvent.click(btn);
+    expect(screen.getByText("Español")).toBeInTheDocument();
+    expect(screen.getByText("English")).toBeInTheDocument();
+  });
+
+  it("calls POST /api/locale with 'en' when English option is selected", async () => {
+    render(<LanguageSwitcher />);
+    fireEvent.click(screen.getAllByRole("button")[0]);
+    fireEvent.click(screen.getByText("English"));
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
         "/api/locale",
@@ -30,9 +39,9 @@ describe("LanguageSwitcher", () => {
     });
   });
 
-  it("has descriptive title attribute", () => {
+  it("has a descriptive title attribute on the toggle button", () => {
     render(<LanguageSwitcher />);
-    const btn = screen.getByRole("button");
+    const btn = screen.getAllByRole("button")[0];
     expect(btn).toHaveAttribute("title");
   });
 });

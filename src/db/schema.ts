@@ -1,5 +1,5 @@
 import {
-  pgTable, text, integer, numeric, boolean, timestamp, date, uuid, pgView,
+  pgTable, text, integer, numeric, boolean, timestamp, date, uuid, pgView, jsonb,
 } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
 
@@ -200,6 +200,8 @@ export const personal = pgTable("personal", {
   nombre:     text("nombre").notNull(),
   puesto:     text("puesto").notNull(),
   salario:    numeric("salario", { precision: 12, scale: 2 }).notNull().default("0"),
+  pais:       text("pais").notNull().default("CR"),
+  moneda:     text("moneda").notNull().default("CRC"),
   activo:     boolean("activo").notNull().default(true),
   created_by: text("created_by").references(() => profiles.id, { onDelete: "set null" }),
   created_at: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -273,3 +275,19 @@ export const balanceActual = pgView("balance_actual").as(qb =>
     .from(finanzas)
     .groupBy(finanzas.pais, finanzas.moneda)
 );
+
+// ── Reportes semanales ────────────────────────────────────────────────────────
+export const reportesSemanales = pgTable("reportes_semanales", {
+  id:                 uuid("id").primaryKey().defaultRandom(),
+  week_start:         date("week_start").notNull().unique(),
+  week_end:           date("week_end").notNull(),
+  num_ventas:         integer("num_ventas").notNull().default(0),
+  total_ventas_crc:   numeric("total_ventas_crc",   { precision: 14, scale: 2 }).notNull().default("0"),
+  total_ventas_usd:   numeric("total_ventas_usd",   { precision: 14, scale: 2 }).notNull().default("0"),
+  num_empleados:      integer("num_empleados").notNull().default(0),
+  total_salarios_crc: numeric("total_salarios_crc", { precision: 14, scale: 2 }).notNull().default("0"),
+  total_salarios_usd: numeric("total_salarios_usd", { precision: 14, scale: 2 }).notNull().default("0"),
+  detalle:            jsonb("detalle").notNull().default({}),
+  created_by:         text("created_by").references(() => profiles.id, { onDelete: "set null" }),
+  created_at:         timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

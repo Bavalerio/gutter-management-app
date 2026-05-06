@@ -49,7 +49,7 @@ function fmtDate(d: string) {
   });
 }
 
-// ── Gmail sender (SMTP + App Password) ───────────────────────────────────────
+// ── Gmail sender ──────────────────────────────────────────────────────────────
 
 async function sendGmail(opts: {
   to: string[];
@@ -121,7 +121,7 @@ export async function GET(req: NextRequest) {
   const weekOverride = req.nextUrl.searchParams.get("week") ?? undefined;
   const week = getPreviousWeek(weekOverride);
 
-  // ── Fetch data via Drizzle ──
+  // ── Fetch data ──
   const [ventas, empleados, asistenciaRows] = await Promise.all([
     db.select()
       .from(schema.ventas)
@@ -145,11 +145,9 @@ export async function GET(req: NextRequest) {
       )),
   ]);
 
-  // Attendance lookup: "personalId_fecha" → presente
   const attMap: Record<string, boolean> = {};
   asistenciaRows.forEach(a => { attMap[`${a.personal_id}_${a.fecha}`] = a.presente; });
 
-  // Week days Mon–Sat
   const weekDays: string[] = [];
   for (let i = 0; i < 6; i++) {
     const d = new Date(week.start + "T00:00:00");
@@ -161,6 +159,36 @@ export async function GET(req: NextRequest) {
       weekday: "short", day: "numeric", month: "short",
     })
   );
+
+  // ── Aggregate sales ──
+  let totalVentasCRC = 0, totalVentasUSD = 0;
+  ventas.forEach(v => {
+    const t = Number(v.total);
+    if (v.moneda === "USD") totalVentasUSD += t;
+    else totalVentasCRC += t;
+  });
+
+  // ── Aggregate payroll (split by currency) ──
+  interface EmpDetalle {
+    id: string; nombre: string; puesto: string;
+    pais: string; moneda: string;
+    salario_base: number; dias: number; pagado: number;
+  }
+  let totalSalariosCRC = 0, totalSalariosUSD = 0;
+  const empleadosDetalle: EmpDetalle[] = empleados.map(emp => {
+    const salario = Number(emp.salario);
+    const moneda = emp.moneda ?? "CRC";
+    const presencias = weekDays.map(d => attMap[`${emp.id}_${d}`] ?? false);
+    const dias = presencias.filter(Boolean).length;
+    const pagado = salario * (dias / 6);
+    if (moneda === "USD") totalSalariosUSD += pagado;
+    else totalSalariosCRC += pagado;
+    return {
+      id: emp.id, nombre: emp.nombre, puesto: emp.puesto,
+      pais: emp.pais ?? "CR", moneda,
+      salario_base: salario, dias, pagado,
+    };
+  });
 
   // ── Build Excel ──
   const wb = new ExcelJS.Workbook();
@@ -177,7 +205,6 @@ export async function GET(req: NextRequest) {
   ];
   styleHeader(wsV.addRow(["Factura", "Fecha", "Cliente", "Teléfono", "País", "Moneda", "Total"]));
 
-  let totalCRC = 0, totalUSD = 0;
   ventas.forEach((v, i) => {
     const total = Number(v.total);
     const row = wsV.addRow([
@@ -192,8 +219,6 @@ export async function GET(req: NextRequest) {
     styleDataRow(row, i % 2 === 0);
     row.getCell(7).numFmt = v.moneda === "CRC" ? "₡#,##0.00" : "$#,##0.00";
     row.getCell(7).alignment = { horizontal: "right" };
-    if (v.moneda === "CRC") totalCRC += total;
-    else totalUSD += total;
   });
 
   if (ventas.length === 0) {
@@ -201,14 +226,14 @@ export async function GET(req: NextRequest) {
     r.getCell(1).alignment = { horizontal: "center" };
     wsV.mergeCells(`A${r.number}:G${r.number}`);
   }
-  if (totalCRC > 0) {
-    const r = wsV.addRow(["", "", "", "", "", "Total CRC", totalCRC]);
+  if (totalVentasCRC > 0) {
+    const r = wsV.addRow(["", "", "", "", "", "Total CRC", totalVentasCRC]);
     styleTotalRow(r);
     r.getCell(7).numFmt = "₡#,##0.00";
     r.getCell(7).alignment = { horizontal: "right" };
   }
-  if (totalUSD > 0) {
-    const r = wsV.addRow(["", "", "", "", "", "Total USD", totalUSD]);
+  if (totalVentasUSD > 0) {
+    const r = wsV.addRow(["", "", "", "", "", "Total USD", totalVentasUSD]);
     styleTotalRow(r);
     r.getCell(7).numFmt = "$#,##0.00";
     r.getCell(7).alignment = { horizontal: "right" };
@@ -218,48 +243,54 @@ export async function GET(req: NextRequest) {
   const wsP = wb.addWorksheet("Personal y Salarios");
   wsP.columns = [
     { key: "nombre",  width: 26 }, { key: "puesto",  width: 18 },
-    { key: "d1", width: 14 },      { key: "d2", width: 14 },
-    { key: "d3", width: 14 },      { key: "d4", width: 14 },
-    { key: "d5", width: 14 },      { key: "d6", width: 14 },
+    { key: "pais",    width: 8  },
+    { key: "d1", width: 14 }, { key: "d2", width: 14 },
+    { key: "d3", width: 14 }, { key: "d4", width: 14 },
+    { key: "d5", width: 14 }, { key: "d6", width: 14 },
     { key: "dias",    width: 10 }, { key: "salario", width: 18 },
   ];
   styleHeader(wsP.addRow([
-    "Empleado", "Puesto",
+    "Empleado", "Puesto", "País",
     dayLabels[0], dayLabels[1], dayLabels[2],
     dayLabels[3], dayLabels[4], dayLabels[5],
     "Días", "Salario pagado",
   ]), GREEN);
 
-  let totalSalarios = 0;
-  empleados.forEach((emp, i) => {
-    const salario = Number(emp.salario);
+  empleadosDetalle.forEach((emp, i) => {
     const presencias = weekDays.map(d => attMap[`${emp.id}_${d}`] ?? false);
-    const diasPresente = presencias.filter(Boolean).length;
-    const salarioPagado = salario * (diasPresente / 6);
-    totalSalarios += salarioPagado;
-
+    const isCRC = emp.moneda === "CRC";
     const row = wsP.addRow([
-      emp.nombre, emp.puesto,
+      emp.nombre, emp.puesto, emp.pais,
       ...presencias.map(p => (p ? "✓" : "—")),
-      `${diasPresente}/6`,
-      salarioPagado,
+      `${emp.dias}/6`,
+      emp.pagado,
     ]);
     styleDataRow(row, i % 2 === 0);
     presencias.forEach((p, ci) => {
-      const cell = row.getCell(3 + ci);
+      const cell = row.getCell(4 + ci);
       cell.alignment = { horizontal: "center" };
       cell.font = { color: { argb: p ? "FF166534" : "FF9CA3AF" }, bold: p };
     });
-    row.getCell(9).alignment  = { horizontal: "center" };
-    row.getCell(10).numFmt    = "₡#,##0.00";
-    row.getCell(10).alignment = { horizontal: "right" };
+    row.getCell(3).alignment  = { horizontal: "center" };
+    row.getCell(10).alignment = { horizontal: "center" };
+    row.getCell(11).numFmt    = isCRC ? "₡#,##0.00" : "$#,##0.00";
+    row.getCell(11).alignment = { horizontal: "right" };
   });
 
-  const totalRow = wsP.addRow(["", "TOTAL SALARIOS", "", "", "", "", "", "", "", totalSalarios]);
-  styleTotalRow(totalRow);
-  totalRow.getCell(10).numFmt    = "₡#,##0.00";
-  totalRow.getCell(10).alignment = { horizontal: "right" };
-  totalRow.getCell(2).font = { bold: true };
+  if (totalSalariosCRC > 0) {
+    const r = wsP.addRow(["", "TOTAL CR (₡)", "", "", "", "", "", "", "", "", totalSalariosCRC]);
+    styleTotalRow(r);
+    r.getCell(11).numFmt = "₡#,##0.00";
+    r.getCell(11).alignment = { horizontal: "right" };
+    r.getCell(2).font = { bold: true };
+  }
+  if (totalSalariosUSD > 0) {
+    const r = wsP.addRow(["", "TOTAL PA ($)", "", "", "", "", "", "", "", "", totalSalariosUSD]);
+    styleTotalRow(r);
+    r.getCell(11).numFmt = "$#,##0.00";
+    r.getCell(11).alignment = { horizontal: "right" };
+    r.getCell(2).font = { bold: true };
+  }
 
   // HOJA 3: Resumen
   const wsR = wb.addWorksheet("Resumen");
@@ -277,17 +308,18 @@ export async function GET(req: NextRequest) {
     return r;
   };
 
-  addKV("Período",                week.label);
-  addKV("Total ventas",           ventas.length,  "#,##0");
-  addKV("Ingresos CRC",           totalCRC,       "₡#,##0.00");
-  addKV("Ingresos USD",           totalUSD,       "$#,##0.00");
+  addKV("Período",                  week.label);
+  addKV("Total ventas",             ventas.length,       "#,##0");
+  addKV("Ingresos CRC",             totalVentasCRC,      "₡#,##0.00");
+  addKV("Ingresos USD",             totalVentasUSD,      "$#,##0.00");
   wsR.addRow([]);
-  addKV("Empleados activos",      empleados.length, "#,##0");
-  addKV("Total salarios pagados", totalSalarios,    "₡#,##0.00");
+  addKV("Empleados activos",        empleados.length,    "#,##0");
+  addKV("Salarios pagados — CR (₡)", totalSalariosCRC,   "₡#,##0.00");
+  addKV("Salarios pagados — PA ($)", totalSalariosUSD,   "$#,##0.00");
   wsR.addRow([]);
-  const balance = totalCRC - totalSalarios;
-  const balRow = addKV("Balance neto CRC (ventas − salarios)", balance, "₡#,##0.00");
-  balRow.getCell(2).font = { bold: true, color: { argb: balance >= 0 ? "FF166534" : "FFDC2626" } };
+  const balanceCRC = totalVentasCRC - totalSalariosCRC;
+  const balRow = addKV("Balance neto CRC (ventas − salarios)", balanceCRC, "₡#,##0.00");
+  balRow.getCell(2).font = { bold: true, color: { argb: balanceCRC >= 0 ? "FF166534" : "FFDC2626" } };
   wsR.addRow([]);
   addKV("Generado el", new Date().toLocaleString("es-CR"));
 
@@ -312,12 +344,14 @@ export async function GET(req: NextRequest) {
           <tr><td style="padding:6px 0;color:#374151;">Ventas registradas</td>
               <td style="text-align:right;font-weight:600;">${ventas.length}</td></tr>
           <tr><td style="padding:6px 0;color:#374151;">Ingresos CRC</td>
-              <td style="text-align:right;font-weight:600;">₡ ${totalCRC.toLocaleString("es-CR", { minimumFractionDigits: 2 })}</td></tr>
+              <td style="text-align:right;font-weight:600;">₡ ${totalVentasCRC.toLocaleString("es-CR", { minimumFractionDigits: 2 })}</td></tr>
           <tr><td style="padding:6px 0;color:#374151;">Ingresos USD</td>
-              <td style="text-align:right;font-weight:600;">$ ${totalUSD.toLocaleString("es-CR", { minimumFractionDigits: 2 })}</td></tr>
+              <td style="text-align:right;font-weight:600;">$ ${totalVentasUSD.toLocaleString("es-CR", { minimumFractionDigits: 2 })}</td></tr>
           <tr style="border-top:1px solid #E5E7EB;">
-              <td style="padding:6px 0;color:#374151;">Salarios pagados (CRC)</td>
-              <td style="text-align:right;font-weight:600;">₡ ${totalSalarios.toLocaleString("es-CR", { minimumFractionDigits: 2 })}</td></tr>
+              <td style="padding:6px 0;color:#374151;">Salarios pagados CR (₡)</td>
+              <td style="text-align:right;font-weight:600;">₡ ${totalSalariosCRC.toLocaleString("es-CR", { minimumFractionDigits: 2 })}</td></tr>
+          <tr><td style="padding:6px 0;color:#374151;">Salarios pagados PA ($)</td>
+              <td style="text-align:right;font-weight:600;">$ ${totalSalariosUSD.toLocaleString("es-CR", { minimumFractionDigits: 2 })}</td></tr>
         </table>
         <hr style="border:none;border-top:1px solid #E5E7EB;margin:16px 0;">
         <p style="font-size:12px;color:#9CA3AF;">Adjunto el archivo Excel con detalle completo.</p>
@@ -325,11 +359,63 @@ export async function GET(req: NextRequest) {
     `,
   });
 
+  // ── Persist report to DB (fire-and-forget — don't fail the response if this fails) ──
+  try {
+    await db
+      .insert(schema.reportesSemanales)
+      .values({
+        week_start:         week.start,
+        week_end:           week.end,
+        num_ventas:         ventas.length,
+        total_ventas_crc:   String(totalVentasCRC),
+        total_ventas_usd:   String(totalVentasUSD),
+        num_empleados:      empleados.length,
+        total_salarios_crc: String(totalSalariosCRC),
+        total_salarios_usd: String(totalSalariosUSD),
+        detalle: {
+          empleados: empleadosDetalle,
+          ventas: ventas.map(v => ({
+            factura: v.numero_factura,
+            fecha:   v.fecha,
+            cliente: v.cliente_nombre ?? null,
+            pais:    v.pais,
+            moneda:  v.moneda,
+            total:   Number(v.total),
+          })),
+        },
+      })
+      .onConflictDoUpdate({
+        target: schema.reportesSemanales.week_start,
+        set: {
+          num_ventas:         ventas.length,
+          total_ventas_crc:   String(totalVentasCRC),
+          total_ventas_usd:   String(totalVentasUSD),
+          num_empleados:      empleados.length,
+          total_salarios_crc: String(totalSalariosCRC),
+          total_salarios_usd: String(totalSalariosUSD),
+          detalle: {
+            empleados: empleadosDetalle,
+            ventas: ventas.map(v => ({
+              factura: v.numero_factura,
+              fecha:   v.fecha,
+              cliente: v.cliente_nombre ?? null,
+              pais:    v.pais,
+              moneda:  v.moneda,
+              total:   Number(v.total),
+            })),
+          },
+        },
+      });
+  } catch (err) {
+    console.error("[reporte-semanal] Error persisting to DB:", err);
+  }
+
   return NextResponse.json({
     ok: true,
     week: week.label,
     ventas: ventas.length,
-    salarios: totalSalarios,
+    salarios_crc: totalSalariosCRC,
+    salarios_usd: totalSalariosUSD,
     enviado_a: recipients,
   });
 }

@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { X } from "lucide-react";
 import { toast } from "sonner";
+import { useTranslations } from "next-intl";
 import type { InventoryItemType } from "@/modules/inventory";
 
 // ── Schemas ──────────────────────────────────────────────────────────────────
@@ -80,23 +81,19 @@ function getSchema(type: InventoryItemType) {
   return schemas[type];
 }
 
-// ── Labels ───────────────────────────────────────────────────────────────────
-
-export const TYPE_LABELS: Record<InventoryItemType, string> = {
-  lamina: "Lámina", tornillo: "Tornillo", duretane: "Duretane", herramienta: "Herramienta",
-  canoa: "Canoa", bajante: "Bajante", cumbrera: "Cumbrera", cono: "Cono", otro_material: "Otro material",
-};
-
 // ── Component ─────────────────────────────────────────────────────────────────
 
 interface Props {
   type: InventoryItemType;
+  typeLabel: string;
   initialData?: Record<string, unknown>;
   onClose: () => void;
   onSaved: () => void;
 }
 
-export function ItemFormModal({ type, initialData, onClose, onSaved }: Props) {
+export function ItemFormModal({ type, typeLabel, initialData, onClose, onSaved }: Props) {
+  const t = useTranslations("inventario");
+  const tc = useTranslations("common");
   const [saving, setSaving] = useState(false);
   const isEditing = !!initialData?.id;
 
@@ -118,39 +115,38 @@ export function ItemFormModal({ type, initialData, onClose, onSaved }: Props) {
 
     setSaving(false);
     if (res.ok) {
-      toast.success(`${TYPE_LABELS[type]} ${isEditing ? "actualizado" : "creado"}`);
+      toast.success(`${typeLabel} ${isEditing ? t("actualizado") : t("creado")}`);
       onSaved();
     } else {
       const j = await res.json();
-      toast.error(j.error ?? "Error al guardar");
+      toast.error(j.error ?? tc("guardando"));
     }
   }
 
   const err = errors as Record<string, { message?: string }>;
 
-  // Shared field components
   const CamposPorMetro = () => (
     <>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="label">Calibre</label>
+          <label className="label">{t("calibre")}</label>
           <input {...register("calibre")} className="input" placeholder="Ej: Cal. 26" />
           {err.calibre && <p className="text-red-500 text-xs mt-1">{err.calibre.message}</p>}
         </div>
         <div>
-          <label className="label">Tamaño (pulgadas)</label>
+          <label className="label">{t("tipoPulgadas")}</label>
           <input {...register("tamano_pulgadas")} type="number" step="0.25" className="input" placeholder='Ej: 4"' />
           {err.tamano_pulgadas && <p className="text-red-500 text-xs mt-1">{err.tamano_pulgadas.message}</p>}
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="label">Longitud (metros)</label>
+          <label className="label">{t("longitudMetros")}</label>
           <input {...register("longitud")} type="number" step="0.01" className="input" />
           {err.longitud && <p className="text-red-500 text-xs mt-1">{err.longitud.message}</p>}
         </div>
         <div>
-          <label className="label">Precio / metro</label>
+          <label className="label">{t("precioPorMetro")}</label>
           <input {...register("precio_por_metro")} type="number" step="0.01" min="0" className="input" />
         </div>
       </div>
@@ -162,7 +158,7 @@ export function ItemFormModal({ type, initialData, onClose, onSaved }: Props) {
       <div className="card w-full max-w-md p-6 max-h-[80vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-semibold text-gray-900">
-            {isEditing ? "Editar" : "Agregar"} {TYPE_LABELS[type]}
+            {isEditing ? t("editarItem", { tipo: typeLabel }) : t("agregarItem", { tipo: typeLabel })}
           </h2>
           <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600"><X size={18} /></button>
         </div>
@@ -173,31 +169,31 @@ export function ItemFormModal({ type, initialData, onClose, onSaved }: Props) {
           {type === "lamina" && (
             <>
               <div>
-                <label className="label">Tipo / Calibre</label>
+                <label className="label">{t("tipoCalibre")}</label>
                 <input {...register("tipo_calibre")} className="input" placeholder="Calibre 26 Zinc-Alum" />
                 {err.tipo_calibre && <p className="text-red-500 text-xs mt-1">{err.tipo_calibre.message}</p>}
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="label">Ancho (cm)</label>
+                  <label className="label">{t("ancho")} (cm)</label>
                   <select {...register("ancho")} className="input">
                     <option value="91">91 cm</option>
                     <option value="122">122 cm</option>
                   </select>
                 </div>
                 <div>
-                  <label className="label">Largo (m)</label>
+                  <label className="label">{t("largo")} (m)</label>
                   <input {...register("largo")} type="number" step="0.01" className="input" />
                   {err.largo && <p className="text-red-500 text-xs mt-1">{err.largo.message}</p>}
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="label">Cantidad</label>
+                  <label className="label">{t("cantidad")}</label>
                   <input {...register("cantidad")} type="number" min="0" className="input" />
                 </div>
                 <div>
-                  <label className="label">Precio unitario</label>
+                  <label className="label">{t("precioUnitario")}</label>
                   <input {...register("precio_unitario")} type="number" step="0.01" min="0" className="input" />
                 </div>
               </div>
@@ -209,25 +205,25 @@ export function ItemFormModal({ type, initialData, onClose, onSaved }: Props) {
             <>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="label">Tipo</label>
+                  <label className="label">{t("tipo")}</label>
                   <select {...register("tipo")} className="input">
-                    <option value="madera">Madera</option>
-                    <option value="metal">Metal</option>
+                    <option value="madera">{t("tipoMadera")}</option>
+                    <option value="metal">{t("tipoMetal")}</option>
                   </select>
                 </div>
                 <div>
-                  <label className="label">Longitud (pulg.)</label>
+                  <label className="label">{t("longitudPulg")}</label>
                   <input {...register("longitud")} type="number" step="0.25" className="input" />
                   {err.longitud && <p className="text-red-500 text-xs mt-1">{err.longitud.message}</p>}
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="label">Cantidad</label>
+                  <label className="label">{t("cantidad")}</label>
                   <input {...register("cantidad")} type="number" min="0" className="input" />
                 </div>
                 <div>
-                  <label className="label">Precio unitario</label>
+                  <label className="label">{t("precioUnitario")}</label>
                   <input {...register("precio_unitario")} type="number" step="0.01" min="0" className="input" />
                 </div>
               </div>
@@ -238,17 +234,17 @@ export function ItemFormModal({ type, initialData, onClose, onSaved }: Props) {
           {type === "duretane" && (
             <>
               <div>
-                <label className="label">Tipo / Descripción</label>
+                <label className="label">{t("tipoDesc")}</label>
                 <input {...register("tipo")} className="input" placeholder="Duretane Negro 300ml" />
                 {err.tipo && <p className="text-red-500 text-xs mt-1">{err.tipo.message}</p>}
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="label">Cantidad</label>
+                  <label className="label">{t("cantidad")}</label>
                   <input {...register("cantidad")} type="number" min="0" className="input" />
                 </div>
                 <div>
-                  <label className="label">Precio unitario</label>
+                  <label className="label">{t("precioUnitario")}</label>
                   <input {...register("precio_unitario")} type="number" step="0.01" min="0" className="input" />
                 </div>
               </div>
@@ -259,21 +255,21 @@ export function ItemFormModal({ type, initialData, onClose, onSaved }: Props) {
           {type === "herramienta" && (
             <>
               <div>
-                <label className="label">Nombre</label>
+                <label className="label">{t("nombre")}</label>
                 <input {...register("nombre")} className="input" placeholder="Taladro percutor" />
                 {err.nombre && <p className="text-red-500 text-xs mt-1">{err.nombre.message}</p>}
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="label">Estado</label>
+                  <label className="label">{t("estado")}</label>
                   <select {...register("estado")} className="input">
-                    <option value="bueno">Bueno</option>
-                    <option value="regular">Regular</option>
-                    <option value="dañado">Dañado</option>
+                    <option value="bueno">{t("estadoBueno")}</option>
+                    <option value="regular">{t("estadoRegular")}</option>
+                    <option value="dañado">{t("estadoDaniado")}</option>
                   </select>
                 </div>
                 <div>
-                  <label className="label">Cantidad</label>
+                  <label className="label">{t("cantidad")}</label>
                   <input {...register("cantidad")} type="number" min="0" className="input" />
                 </div>
               </div>
@@ -285,7 +281,7 @@ export function ItemFormModal({ type, initialData, onClose, onSaved }: Props) {
             <>
               <CamposPorMetro />
               <div>
-                <label className="label">Cantidad (metros disponibles)</label>
+                <label className="label">{t("cantidadMetros")}</label>
                 <input {...register("cantidad")} type="number" step="0.01" min="0" className="input" />
               </div>
             </>
@@ -295,15 +291,15 @@ export function ItemFormModal({ type, initialData, onClose, onSaved }: Props) {
           {type === "bajante" && (
             <>
               <div>
-                <label className="label">Tipo</label>
+                <label className="label">{t("tipo")}</label>
                 <select {...register("tipo")} className="input">
-                  <option value="rectangular">Rectangular</option>
-                  <option value="circular">Circular</option>
+                  <option value="rectangular">{t("tipoRect")}</option>
+                  <option value="circular">{t("tipoCirc")}</option>
                 </select>
               </div>
               <CamposPorMetro />
               <div>
-                <label className="label">Cantidad (metros disponibles)</label>
+                <label className="label">{t("cantidadMetros")}</label>
                 <input {...register("cantidad")} type="number" step="0.01" min="0" className="input" />
               </div>
             </>
@@ -314,7 +310,7 @@ export function ItemFormModal({ type, initialData, onClose, onSaved }: Props) {
             <>
               <CamposPorMetro />
               <div>
-                <label className="label">Cantidad (metros disponibles)</label>
+                <label className="label">{t("cantidadMetros")}</label>
                 <input {...register("cantidad")} type="number" step="0.01" min="0" className="input" />
               </div>
             </>
@@ -324,16 +320,16 @@ export function ItemFormModal({ type, initialData, onClose, onSaved }: Props) {
           {type === "cono" && (
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="label">Longitud (metros)</label>
+                <label className="label">{t("longitudMetros")}</label>
                 <input {...register("longitud")} type="number" step="0.01" className="input" />
                 {err.longitud && <p className="text-red-500 text-xs mt-1">{err.longitud.message}</p>}
               </div>
               <div>
-                <label className="label">Precio / metro</label>
+                <label className="label">{t("precioPorMetro")}</label>
                 <input {...register("precio_por_metro")} type="number" step="0.01" min="0" className="input" />
               </div>
               <div>
-                <label className="label">Cantidad disponible</label>
+                <label className="label">{t("cantidadDisp")}</label>
                 <input {...register("cantidad")} type="number" step="0.01" min="0" className="input" />
               </div>
             </div>
@@ -343,32 +339,32 @@ export function ItemFormModal({ type, initialData, onClose, onSaved }: Props) {
           {type === "otro_material" && (
             <>
               <div>
-                <label className="label">Descripción</label>
+                <label className="label">{t("descripcionLabel")}</label>
                 <input {...register("descripcion")} className="input" placeholder="Ej: Botaguas 3 pulgadas" />
                 {err.descripcion && <p className="text-red-500 text-xs mt-1">{err.descripcion.message}</p>}
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="label">Calibre (opcional)</label>
+                  <label className="label">{t("calibreOpc")}</label>
                   <input {...register("calibre")} className="input" />
                 </div>
                 <div>
-                  <label className="label">Tamaño (pulg., opcional)</label>
+                  <label className="label">{t("tamanoOpc")}</label>
                   <input {...register("tamano_pulgadas")} type="number" step="0.25" className="input" />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="label">Longitud (m, opcional)</label>
+                  <label className="label">{t("longitudOpc")}</label>
                   <input {...register("longitud")} type="number" step="0.01" className="input" />
                 </div>
                 <div>
-                  <label className="label">Precio / metro</label>
+                  <label className="label">{t("precioPorMetro")}</label>
                   <input {...register("precio_por_metro")} type="number" step="0.01" min="0" className="input" />
                 </div>
               </div>
               <div>
-                <label className="label">Cantidad</label>
+                <label className="label">{t("cantidad")}</label>
                 <input {...register("cantidad")} type="number" step="0.01" min="0" className="input" />
               </div>
             </>
@@ -376,14 +372,14 @@ export function ItemFormModal({ type, initialData, onClose, onSaved }: Props) {
 
           {/* ── NOTAS (común) ── */}
           <div>
-            <label className="label">Notas (opcional)</label>
+            <label className="label">{t("notasOpcional")}</label>
             <input {...register("notas")} className="input" />
           </div>
 
           <div className="flex gap-2 pt-2">
-            <button type="button" onClick={onClose} className="btn-secondary flex-1">Cancelar</button>
+            <button type="button" onClick={onClose} className="btn-secondary flex-1">{tc("cancelar")}</button>
             <button type="submit" className="btn-primary flex-1" disabled={saving}>
-              {saving ? "Guardando..." : "Guardar"}
+              {saving ? tc("guardando") : tc("guardar")}
             </button>
           </div>
         </form>
