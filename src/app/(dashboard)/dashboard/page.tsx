@@ -9,11 +9,24 @@ import { formatCurrency } from "@/lib/utils";
 import { getTranslations } from "next-intl/server";
 
 export default async function DashboardPage() {
-  const [data, t, ti] = await Promise.all([
-    getDashboardData(),
-    getTranslations("dashboard"),
-    getTranslations("inventario"),
-  ]);
+  let data, t, ti;
+  try {
+    [data, t, ti] = await Promise.all([
+      getDashboardData(),
+      getTranslations("dashboard"),
+      getTranslations("inventario"),
+    ]);
+  } catch (err) {
+    return (
+      <div style={{ padding: "24px", fontFamily: "monospace", color: "#c00" }}>
+        <h2 style={{ fontSize: "16px", marginBottom: "12px" }}>Dashboard error</h2>
+        <pre style={{ whiteSpace: "pre-wrap", wordBreak: "break-all", fontSize: "12px", background: "#f5f5f5", padding: "12px", borderRadius: "6px" }}>
+          {String(err)}
+          {err instanceof Error && err.stack ? "\n\n" + err.stack : ""}
+        </pre>
+      </div>
+    );
+  }
   const { inventory, finance, low_stock_alerts, recent_sales_count } = data;
 
   const totalInventory = inventory.laminas.total + inventory.tornillos.total + inventory.duretanes.total;
