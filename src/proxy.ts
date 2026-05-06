@@ -21,8 +21,7 @@ export default clerkMiddleware(async (auth, req) => {
   // Single auth() call — get userId and sessionClaims together
   const { userId, sessionClaims } = await auth();
   if (!userId) {
-    await auth.protect(); // redirects to /sign-in (throws internally)
-    return NextResponse.next();
+    return NextResponse.redirect(new URL("/sign-in", req.url));
   }
 
   // Redirect root to dashboard
