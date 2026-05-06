@@ -41,6 +41,7 @@ export interface FinanceFilters {
   moneda?: Moneda;
   desde?: string;
   hasta?: string;
+  q?: string;
 }
 
 export interface FinanceSummary {

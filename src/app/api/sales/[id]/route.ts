@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { editSaleHeader, editItemPrice, anularVenta } from "@/modules/sales";
-import type { UpdateSaleHeaderInput } from "@/modules/sales";
+import { editSaleHeader, editItemPrice, anularVenta, cambiarEstado } from "@/modules/sales";
+import type { UpdateSaleHeaderInput, VentaEstado } from "@/modules/sales";
 import { requireAuth } from "@/lib/require-auth";
 
 type PatchBody =
   | { type: "header"; changes: UpdateSaleHeaderInput; motivo?: string }
   | { type: "item_price"; item_id: string; new_price: number; motivo: string }
-  | { type: "void"; motivo: string };
+  | { type: "void"; motivo: string }
+  | { type: "estado"; estado: VentaEstado; motivo?: string };
 
 export async function PATCH(
   req: NextRequest,
@@ -27,10 +28,15 @@ export async function PATCH(
       }
       await editItemPrice(body.item_id, ventaId, body.new_price, user.id, body.motivo);
     } else if (body.type === "void") {
+      if (user.role !== "admin") {
+        return NextResponse.json({ error: "Solo los administradores pueden anular facturas." }, { status: 403 });
+      }
       if (!body.motivo?.trim()) {
         return NextResponse.json({ error: "El motivo es obligatorio para anular una factura." }, { status: 400 });
       }
       await anularVenta(ventaId, user.id, body.motivo);
+    } else if (body.type === "estado") {
+      await cambiarEstado(ventaId, body.estado, user.id, body.motivo);
     } else {
       return NextResponse.json({ error: "Tipo de edición no válido" }, { status: 400 });
     }

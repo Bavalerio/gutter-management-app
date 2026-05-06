@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import { ClerkProvider } from "@clerk/nextjs";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getMessages } from "next-intl/server";
 import { Toaster } from "sonner";
 import "./globals.css";
 
@@ -11,17 +13,22 @@ export const metadata: Metadata = {
   description: "Sistema de gestión para hojalatería",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const locale = await getLocale();
+  const messages = await getMessages();
+
   return (
     <ClerkProvider>
-      <html lang="es">
+      <html lang={locale}>
         <body className={inter.className}>
-          {children}
-          <Toaster position="top-right" richColors />
+          <NextIntlClientProvider messages={messages}>
+            {children}
+            <Toaster position="top-right" richColors />
+          </NextIntlClientProvider>
         </body>
       </html>
     </ClerkProvider>

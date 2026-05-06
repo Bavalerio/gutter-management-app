@@ -37,6 +37,8 @@ export async function createEmpleado(input: CreateEmpleadoInput): Promise<Emplea
     nombre:     input.nombre,
     puesto:     input.puesto,
     salario:    String(input.salario),
+    pais:       input.pais ?? "CR",
+    moneda:     input.moneda ?? "CRC",
     created_by: input.created_by ?? null,
   }).returning();
   return toEmpleado(rows[0]);
@@ -47,6 +49,8 @@ export async function updateEmpleado(id: string, input: UpdateEmpleadoInput): Pr
     ...(input.nombre  !== undefined && { nombre:  input.nombre }),
     ...(input.puesto  !== undefined && { puesto:  input.puesto }),
     ...(input.salario !== undefined && { salario: String(input.salario) }),
+    ...(input.pais    !== undefined && { pais:    input.pais }),
+    ...(input.moneda  !== undefined && { moneda:  input.moneda }),
     ...(input.activo  !== undefined && { activo:  input.activo }),
     updated_at: new Date(),
   }).where(eq(schema.personal.id, id)).returning();

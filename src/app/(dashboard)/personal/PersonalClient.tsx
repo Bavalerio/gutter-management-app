@@ -1,14 +1,13 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { ChevronLeft, ChevronRight, Plus, Pencil, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Pencil, Trash2, X, Search } from "lucide-react";
 import { toast } from "sonner";
+import { useTranslations, useLocale } from "next-intl";
 import { formatCurrency } from "@/lib/utils";
 import type { Empleado, AsistenciaRecord, WeeklyAttendance } from "@/modules/personal";
 
 // ── Date helpers ──────────────────────────────────────────────────────────────
-
-const DAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 
 function getMondayOf(d: Date): Date {
   const day = d.getDay();
@@ -31,11 +30,11 @@ function getWeekDates(monday: Date): Date[] {
   });
 }
 
-function formatWeekLabel(monday: Date): string {
+function formatWeekLabel(monday: Date, loc: string): string {
   const sabado = new Date(monday);
   sabado.setDate(monday.getDate() + 5);
   const opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" };
-  return `${monday.toLocaleDateString("es-CR", opts)} – ${sabado.toLocaleDateString("es-CR", opts)} ${sabado.getFullYear()}`;
+  return `${monday.toLocaleDateString(loc, opts)} – ${sabado.toLocaleDateString(loc, opts)} ${sabado.getFullYear()}`;
 }
 
 // ── Employee modal ─────────────────────────────────────────────────────────────
@@ -47,19 +46,32 @@ interface ModalProps {
 }
 
 function EmpleadoModal({ initial, onClose, onSaved }: ModalProps) {
+  const t = useTranslations("personal");
+  const tc = useTranslations("common");
   const [nombre,  setNombre]  = useState(initial?.nombre  ?? "");
   const [puesto,  setPuesto]  = useState(initial?.puesto  ?? "");
   const [salario, setSalario] = useState(String(initial?.salario ?? ""));
+  const [pais,    setPais]    = useState(initial?.pais    ?? "CR");
+  const [moneda,  setMoneda]  = useState(initial?.moneda  ?? "CRC");
   const [saving,  setSaving]  = useState(false);
+
+  // Sync currency when country changes
+  function handlePaisChange(value: string) {
+    setPais(value);
+    setMoneda(value === "CR" ? "CRC" : "USD");
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!nombre.trim() || !puesto.trim()) { toast.error("Nombre y puesto son requeridos"); return; }
+    if (!nombre.trim() || !puesto.trim()) {
+      toast.error(`${tc("nombre")} y ${t("puesto").toLowerCase()} son requeridos`);
+      return;
+    }
 
     setSaving(true);
     const body = initial
-      ? { id: initial.id, data: { nombre: nombre.trim(), puesto: puesto.trim(), salario: parseFloat(salario) || 0 } }
-      : { nombre: nombre.trim(), puesto: puesto.trim(), salario: parseFloat(salario) || 0 };
+      ? { id: initial.id, data: { nombre: nombre.trim(), puesto: puesto.trim(), salario: parseFloat(salario) || 0, pais, moneda } }
+      : { nombre: nombre.trim(), puesto: puesto.trim(), salario: parseFloat(salario) || 0, pais, moneda };
 
     const res = await fetch("/api/personal", {
       method: initial ? "PUT" : "POST",
@@ -70,38 +82,47 @@ function EmpleadoModal({ initial, onClose, onSaved }: ModalProps) {
 
     if (res.ok) {
       const saved = await res.json() as Empleado;
-      toast.success(initial ? "Empleado actualizado" : "Empleado agregado");
+      toast.success(initial ? t("empleadoActualizado") : t("empleadoAgregado"));
       onSaved(saved);
     } else {
       const j = await res.json();
-      toast.error(j.error ?? "Error al guardar");
+      toast.error(j.error ?? tc("guardando"));
     }
   }
+
+  const currencySymbol = moneda === "CRC" ? "₡ CRC" : "$ USD";
 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-end md:items-center justify-center z-[60] p-4 pb-20 md:pb-4">
       <div className="card w-full max-w-md p-6 max-h-[80vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
-          <h2 className="font-semibold text-gray-900">{initial ? "Editar empleado" : "Agregar empleado"}</h2>
+          <h2 className="font-semibold text-gray-900">{initial ? t("editarEmpleado") : t("agregarEmpleado")}</h2>
           <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600"><X size={18} /></button>
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="label">Nombre completo</label>
+            <label className="label">{tc("nombre")}</label>
             <input className="input" value={nombre} onChange={e => setNombre(e.target.value)} placeholder="Juan Pérez" required />
           </div>
           <div>
-            <label className="label">Puesto</label>
+            <label className="label">{t("puesto")}</label>
             <input className="input" value={puesto} onChange={e => setPuesto(e.target.value)} placeholder="Ej: Instalador, Soldador" required />
           </div>
           <div>
-            <label className="label">Salario semanal (₡)</label>
+            <label className="label">{tc("pais")}</label>
+            <select className="input" value={pais} onChange={e => handlePaisChange(e.target.value)}>
+              <option value="CR">{tc("costaRica")} (₡ CRC)</option>
+              <option value="PA">{tc("panama")} ($ USD)</option>
+            </select>
+          </div>
+          <div>
+            <label className="label">{t("salarioSemanal")} — {currencySymbol}</label>
             <input className="input" type="number" min="0" step="0.01" value={salario} onChange={e => setSalario(e.target.value)} placeholder="0.00" />
           </div>
           <div className="flex gap-2 pt-2">
-            <button type="button" onClick={onClose} className="btn-secondary flex-1">Cancelar</button>
+            <button type="button" onClick={onClose} className="btn-secondary flex-1">{tc("cancelar")}</button>
             <button type="submit" className="btn-primary flex-1" disabled={saving}>
-              {saving ? "Guardando..." : "Guardar"}
+              {saving ? tc("guardando") : tc("guardar")}
             </button>
           </div>
         </form>
@@ -113,16 +134,25 @@ function EmpleadoModal({ initial, onClose, onSaved }: ModalProps) {
 // ── Main component ─────────────────────────────────────────────────────────────
 
 export function PersonalClient() {
+  const t = useTranslations("personal");
+  const tc = useTranslations("common");
+  const locale = useLocale();
+
   const [monday, setMonday] = useState(() => getMondayOf(new Date()));
   const [data, setData]     = useState<WeeklyAttendance | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // optimistic attendance map: `personalId_fecha` → presente
   const [attendanceMap, setAttendanceMap] = useState<Record<string, boolean>>({});
-
   const [modal, setModal] = useState<"add" | Empleado | null>(null);
+  const [searchQ, setSearchQ] = useState("");
 
   const weekDates = getWeekDates(monday);
+  const intlLocale = locale === "es" ? "es-CR" : "en-US";
+
+  const DAYS = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(2024, 0, 1 + i); // Jan 1 2024 is a Monday
+    return d.toLocaleDateString(intlLocale, { weekday: "short" });
+  });
 
   const loadWeek = useCallback(async (mon: Date) => {
     setLoading(true);
@@ -147,7 +177,6 @@ export function PersonalClient() {
     const current = attendanceMap[key] ?? false;
     const next = !current;
 
-    // Optimistic update
     setAttendanceMap(prev => ({ ...prev, [key]: next }));
 
     const res = await fetch("/api/asistencia", {
@@ -157,24 +186,23 @@ export function PersonalClient() {
     });
 
     if (!res.ok) {
-      // Revert on error
       setAttendanceMap(prev => ({ ...prev, [key]: current }));
-      toast.error("Error al marcar asistencia");
+      toast.error(t("errorAsistencia"));
     }
   }
 
   async function handleDelete(id: string, nombre: string) {
-    if (!confirm(`¿Eliminar a ${nombre}? Se conservará su historial de asistencia.`)) return;
+    if (!confirm(t("confirmarEliminar", { nombre }))) return;
     const res = await fetch("/api/personal", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id }),
     });
     if (res.ok) {
-      toast.success("Empleado eliminado");
+      toast.success(t("empleadoEliminado"));
       loadWeek(monday);
     } else {
-      toast.error("Error al eliminar");
+      toast.error(t("errorEliminar"));
     }
   }
 
@@ -183,15 +211,50 @@ export function PersonalClient() {
     loadWeek(monday);
   }
 
-  const empleados = data?.empleados ?? [];
+  const allEmpleados = data?.empleados ?? [];
+  const empleados = searchQ.trim()
+    ? allEmpleados.filter(e => e.nombre.toLowerCase().includes(searchQ.toLowerCase()) || e.puesto.toLowerCase().includes(searchQ.toLowerCase()))
+    : allEmpleados;
+
+  // Separate weekly totals by currency
+  function weeklyTotalByCurrency(moneda: "CRC" | "USD"): number {
+    return empleados
+      .filter(emp => emp.moneda === moneda)
+      .reduce((sum, emp) => {
+        const dias = weekDates.filter(d => attendanceMap[`${emp.id}_${toYMD(d)}`]).length;
+        return sum + emp.salario * (dias / 6);
+      }, 0);
+  }
+
+  const hasCRC = empleados.some(e => e.moneda === "CRC");
+  const hasUSD = empleados.some(e => e.moneda === "USD");
 
   return (
     <div className="space-y-4">
 
+      {/* ── Search bar ── */}
+      <div className="card p-3 flex gap-2 items-center">
+        <div className="relative flex-1">
+          <Search size={14} className="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input
+            type="text"
+            className="input text-sm h-9 pl-7 pr-8 w-full"
+            placeholder={t("buscarPorNombrePuesto")}
+            value={searchQ}
+            onChange={e => setSearchQ(e.target.value)}
+          />
+          {searchQ && (
+            <button onClick={() => setSearchQ("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+              <X size={14} />
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* ── Week navigation ── */}
       <div className="flex items-center justify-between">
         <button onClick={prevWeek} className="btn-secondary p-2"><ChevronLeft size={16} /></button>
-        <span className="text-sm font-medium text-gray-700">{formatWeekLabel(monday)}</span>
+        <span className="text-sm font-medium text-gray-700">{formatWeekLabel(monday, intlLocale)}</span>
         <button onClick={nextWeek} className="btn-secondary p-2"><ChevronRight size={16} /></button>
       </div>
 
@@ -200,32 +263,42 @@ export function PersonalClient() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-gray-100">
-              <th className="text-left px-4 py-3 font-medium text-gray-600 min-w-[140px]">Empleado</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 min-w-[140px]">{t("empleado")}</th>
               {weekDates.map((d, i) => (
                 <th key={i} className="text-center px-3 py-3 font-medium text-gray-600 min-w-[60px]">
                   <div>{DAYS[i]}</div>
                   <div className="text-xs text-gray-400 font-normal">{d.getDate()}</div>
                 </th>
               ))}
-              <th className="text-center px-3 py-3 font-medium text-gray-600 min-w-[60px]">Días</th>
-              <th className="text-right px-4 py-3 font-medium text-gray-600 min-w-[100px]">Salario</th>
+              <th className="text-center px-3 py-3 font-medium text-gray-600 min-w-[60px]">{tc("cantidad")}</th>
+              <th className="text-right px-4 py-3 font-medium text-gray-600 min-w-[110px]">{t("salarioSemanal")}</th>
               <th className="px-2 py-3 w-16" />
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={10} className="text-center py-8 text-gray-400">Cargando...</td></tr>
+              <tr><td colSpan={10} className="text-center py-8 text-gray-400">{t("cargando")}</td></tr>
             ) : empleados.length === 0 ? (
-              <tr><td colSpan={10} className="text-center py-8 text-gray-400">No hay empleados registrados.</td></tr>
+              <tr><td colSpan={10} className="text-center py-8 text-gray-400">{t("sinEmpleados")}</td></tr>
             ) : (
               empleados.map(emp => {
                 const diasPresente = weekDates.filter(d => attendanceMap[`${emp.id}_${toYMD(d)}`]).length;
                 const salarioSemana = emp.salario * (diasPresente / 6);
+                const moneda = (emp.moneda ?? "CRC") as "CRC" | "USD";
                 return (
                   <tr key={emp.id} className="border-b border-gray-50 hover:bg-gray-50/50">
                     <td className="px-4 py-3">
-                      <div className="font-medium text-gray-900 truncate max-w-[140px]">{emp.nombre}</div>
-                      <div className="text-xs text-gray-400">{emp.puesto}</div>
+                      <div className="flex items-center gap-1.5">
+                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                          emp.pais === "PA"
+                            ? "bg-blue-100 text-blue-700"
+                            : "bg-green-100 text-green-700"
+                        }`}>
+                          {emp.pais ?? "CR"}
+                        </span>
+                        <span className="font-medium text-gray-900 truncate max-w-[110px]">{emp.nombre}</span>
+                      </div>
+                      <div className="text-xs text-gray-400 mt-0.5 pl-0.5">{emp.puesto}</div>
                     </td>
                     {weekDates.map((d, i) => {
                       const ymd = toYMD(d);
@@ -240,7 +313,6 @@ export function PersonalClient() {
                                 ? "bg-green-100 text-green-700 hover:bg-green-200"
                                 : "bg-gray-100 text-gray-400 hover:bg-gray-200"
                             }`}
-                            title={presente ? "Presente — click para marcar ausente" : "Ausente — click para marcar presente"}
                           >
                             {presente ? "✓" : "–"}
                           </button>
@@ -257,7 +329,7 @@ export function PersonalClient() {
                       </span>
                     </td>
                     <td className="text-right px-4 py-3 font-medium text-gray-900">
-                      {formatCurrency(salarioSemana, "CRC")}
+                      {formatCurrency(salarioSemana, moneda)}
                     </td>
                     <td className="px-2 py-3">
                       <div className="flex gap-1 justify-end">
@@ -278,19 +350,24 @@ export function PersonalClient() {
           </tbody>
           {empleados.length > 0 && !loading && (
             <tfoot>
-              <tr className="border-t border-gray-200 bg-gray-50">
-                <td className="px-4 py-2 text-xs font-semibold text-gray-600" colSpan={8}>Total semana</td>
-                <td className="text-right px-4 py-2 text-sm font-bold text-gray-900">
-                  {formatCurrency(
-                    empleados.reduce((sum, emp) => {
-                      const dias = weekDates.filter(d => attendanceMap[`${emp.id}_${toYMD(d)}`]).length;
-                      return sum + emp.salario * (dias / 6);
-                    }, 0),
-                    "CRC"
-                  )}
-                </td>
-                <td />
-              </tr>
+              {hasCRC && (
+                <tr className="border-t border-gray-200 bg-gray-50">
+                  <td className="px-4 py-2 text-xs font-semibold text-gray-600" colSpan={8}>{t("totalCR")}</td>
+                  <td className="text-right px-4 py-2 text-sm font-bold text-gray-900">
+                    {formatCurrency(weeklyTotalByCurrency("CRC"), "CRC")}
+                  </td>
+                  <td />
+                </tr>
+              )}
+              {hasUSD && (
+                <tr className="border-t border-gray-100 bg-gray-50">
+                  <td className="px-4 py-2 text-xs font-semibold text-gray-600" colSpan={8}>{t("totalPA")}</td>
+                  <td className="text-right px-4 py-2 text-sm font-bold text-gray-900">
+                    {formatCurrency(weeklyTotalByCurrency("USD"), "USD")}
+                  </td>
+                  <td />
+                </tr>
+              )}
             </tfoot>
           )}
         </table>
@@ -301,7 +378,7 @@ export function PersonalClient() {
         onClick={() => setModal("add")}
         className="btn-secondary flex items-center gap-2 text-sm"
       >
-        <Plus size={15} /> Agregar empleado
+        <Plus size={15} /> {t("agregarEmpleado")}
       </button>
 
       {/* ── Modal ── */}

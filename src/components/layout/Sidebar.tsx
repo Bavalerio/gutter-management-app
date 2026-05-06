@@ -1,39 +1,54 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  LayoutDashboard, Package, ShoppingCart, TrendingUp, Users, Settings, LogOut
+  LayoutDashboard, Package, ShoppingCart, TrendingUp, Users, FileText, Settings, LogOut, Contact
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useClerk } from "@clerk/nextjs";
+import { useTranslations } from "next-intl";
+import { LanguageSwitcher } from "./LanguageSwitcher";
+import type { UserRole } from "@/modules/auth";
 
-const nav = [
-  { href: "/dashboard",  label: "Inicio",     icon: LayoutDashboard },
-  { href: "/inventario", label: "Inventario", icon: Package },
-  { href: "/ventas",     label: "Ventas",     icon: ShoppingCart },
-  { href: "/finanzas",   label: "Finanzas",   icon: TrendingUp },
-  { href: "/personal",   label: "Personal",   icon: Users },
+type NavKey = "inicio" | "inventario" | "ventas" | "finanzas" | "personal" | "contratos" | "clientes";
+type NavItem = { href: string; key: NavKey; icon: React.ElementType; adminOnly?: boolean };
+
+const nav: NavItem[] = [
+  { href: "/dashboard",  key: "inicio",     icon: LayoutDashboard },
+  { href: "/inventario", key: "inventario", icon: Package },
+  { href: "/ventas",     key: "ventas",     icon: ShoppingCart },
+  { href: "/clientes",   key: "clientes",   icon: Contact },
+  { href: "/finanzas",   key: "finanzas",   icon: TrendingUp, adminOnly: true },
+  { href: "/personal",   key: "personal",   icon: Users },
+  { href: "/contratos",  key: "contratos",  icon: FileText },
 ];
 
-export function Sidebar() {
+export function Sidebar({ role }: { role: UserRole }) {
   const pathname = usePathname();
   const router = useRouter();
   const { signOut } = useClerk();
+  const t = useTranslations("nav");
 
   function handleLogout() {
     signOut(() => router.push("/sign-in"));
   }
 
+  const visibleNav = nav.filter(item => !item.adminOnly || role === "admin");
+
   return (
     <aside className="hidden md:flex flex-col w-56 bg-white border-r border-gray-200 min-h-screen">
-      <div className="px-4 py-5 border-b border-gray-100">
-        <span className="text-base font-bold text-gray-900">Control Industrial</span>
-        <p className="text-xs text-gray-400 mt-0.5">Hojalatería</p>
+      <div className="px-4 py-4 border-b border-gray-100 flex items-center justify-between">
+        <div>
+          <span className="text-base font-bold text-gray-900">{t("app-name")}</span>
+          <p className="text-xs text-gray-400 mt-0.5">{t("app-paragraph")}</p>
+        </div>
+        <LanguageSwitcher />
       </div>
 
       <nav className="flex-1 px-2 py-4 space-y-1">
-        {nav.map(({ href, label, icon: Icon }) => (
+        {visibleNav.map(({ href, key, icon: Icon }) => (
           <Link
             key={href}
             href={href}
@@ -45,20 +60,20 @@ export function Sidebar() {
             )}
           >
             <Icon size={18} />
-            {label}
+            {t(key)}
           </Link>
         ))}
       </nav>
 
       <div className="px-2 py-4 border-t border-gray-100">
         <Link href="/configuracion" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50">
-          <Settings size={18} /> Configuración
+          <Settings size={18} /> {t("configuracion")}
         </Link>
         <button
           onClick={handleLogout}
           className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-red-600 hover:bg-red-50 w-full mt-1"
         >
-          <LogOut size={18} /> Salir
+          <LogOut size={18} /> {t("salir")}
         </button>
       </div>
     </aside>

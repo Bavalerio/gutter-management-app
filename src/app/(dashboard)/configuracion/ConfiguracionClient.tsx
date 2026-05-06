@@ -1,10 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { Users } from "lucide-react";
 import { toast } from "sonner";
+import { useTranslations } from "next-intl";
 import type { UserProfile } from "@/modules/auth";
 
 export function ConfiguracionClient({ user }: { user: UserProfile }) {
+  const t = useTranslations("configuracion");
+  const tc = useTranslations("common");
   const [fullName, setFullName]       = useState(user.full_name ?? "");
   const [paisDefault, setPaisDefault] = useState(user.pais_default);
   const [saving, setSaving]           = useState(false);
@@ -25,21 +30,21 @@ export function ConfiguracionClient({ user }: { user: UserProfile }) {
   return (
     <div className="space-y-6 max-w-md">
       <div className="card p-6 space-y-4">
-        <h2 className="font-medium text-gray-800">Perfil</h2>
+        <h2 className="font-medium text-gray-800">{t("perfil")}</h2>
 
         <div>
-          <label className="label">Correo electrónico</label>
+          <label className="label">{t("correo")}</label>
           <p className="text-sm text-gray-600 py-2">{user.email}</p>
         </div>
 
         <div>
-          <label className="label">Rol</label>
+          <label className="label">{t("rol")}</label>
           <p className="text-sm text-gray-600 py-2 capitalize">{user.role}</p>
         </div>
 
         <form onSubmit={handleSave} className="space-y-4">
           <div>
-            <label className="label">Nombre completo</label>
+            <label className="label">{t("nombreCompleto")}</label>
             <input
               className="input"
               value={fullName}
@@ -48,17 +53,26 @@ export function ConfiguracionClient({ user }: { user: UserProfile }) {
             />
           </div>
           <div>
-            <label className="label">País por defecto</label>
+            <label className="label">{t("paisDefault")}</label>
             <select className="input" value={paisDefault} onChange={e => setPaisDefault(e.target.value as "CR" | "PA")}>
-              <option value="CR">Costa Rica (₡ CRC)</option>
-              <option value="PA">Panamá ($ USD)</option>
+              <option value="CR">{tc("costaRica")} (₡ CRC)</option>
+              <option value="PA">{tc("panama")} ($ USD)</option>
             </select>
           </div>
           <button type="submit" className="btn-primary w-full" disabled={saving}>
-            {saving ? "Guardando..." : "Guardar perfil"}
+            {saving ? tc("guardando") : t("guardarPerfil")}
           </button>
         </form>
       </div>
+
+      {user.role === "admin" && (
+        <div className="card p-6">
+          <h2 className="font-medium text-gray-800 mb-3">{t("administracion")}</h2>
+          <Link href="/configuracion/usuarios" className="btn-secondary text-sm inline-flex items-center gap-2">
+            <Users size={16} /> {t("gestionarUsuarios")}
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

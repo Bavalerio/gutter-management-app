@@ -1,5 +1,5 @@
 import { db, schema } from "@/db";
-import { eq, asc, desc, gte, lte, sql } from "drizzle-orm";
+import { eq, asc, desc, gte, lte, ilike, and, sql } from "drizzle-orm";
 import type { Transaction, CreateTransactionInput, FinanceFilters, BalanceRow, FinanceSummary } from "./types";
 
 function toModel(r: typeof schema.finanzas.$inferSelect): Transaction {
@@ -15,15 +15,17 @@ function toModel(r: typeof schema.finanzas.$inferSelect): Transaction {
 }
 
 export async function fetchTransactions(filters?: FinanceFilters): Promise<Transaction[]> {
-  let q = db.select().from(schema.finanzas).$dynamic();
+  const conditions = [];
+  if (filters?.tipo)   conditions.push(eq(schema.finanzas.tipo, filters.tipo));
+  if (filters?.pais)   conditions.push(eq(schema.finanzas.pais, filters.pais));
+  if (filters?.moneda) conditions.push(eq(schema.finanzas.moneda, filters.moneda));
+  if (filters?.desde)  conditions.push(gte(schema.finanzas.fecha, filters.desde));
+  if (filters?.hasta)  conditions.push(lte(schema.finanzas.fecha, filters.hasta));
+  if (filters?.q)      conditions.push(ilike(schema.finanzas.descripcion, `%${filters.q}%`));
 
-  if (filters?.tipo)   q = q.where(eq(schema.finanzas.tipo, filters.tipo));
-  if (filters?.pais)   q = q.where(eq(schema.finanzas.pais, filters.pais));
-  if (filters?.moneda) q = q.where(eq(schema.finanzas.moneda, filters.moneda));
-  if (filters?.desde)  q = q.where(gte(schema.finanzas.fecha, filters.desde));
-  if (filters?.hasta)  q = q.where(lte(schema.finanzas.fecha, filters.hasta));
-
-  const rows = await q.orderBy(desc(schema.finanzas.fecha));
+  const rows = await db.select().from(schema.finanzas)
+    .where(conditions.length ? and(...conditions) : undefined)
+    .orderBy(desc(schema.finanzas.fecha));
   return rows.map(toModel);
 }
 

@@ -17,6 +17,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const user = await requireAuth();
   if (!user) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  if (user.role !== "admin") return NextResponse.json({ error: "Se requieren permisos de administrador" }, { status: 403 });
 
   const body = await req.json() as CreateTransactionInput & { tipo: "ingreso" | "egreso" };
   try {
