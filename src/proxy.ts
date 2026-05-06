@@ -18,8 +18,12 @@ export default clerkMiddleware(async (auth, req) => {
   // Let public routes through
   if (isPublicRoute(req)) return NextResponse.next();
 
-  // Protect everything else — redirects to /sign-in if not logged in
-  await auth.protect();
+  // Single auth() call — get userId and sessionClaims together
+  const { userId, sessionClaims } = await auth();
+  if (!userId) {
+    await auth.protect(); // redirects to /sign-in (throws internally)
+    return NextResponse.next();
+  }
 
   // Redirect root to dashboard
   if (req.nextUrl.pathname === "/") {
@@ -27,7 +31,6 @@ export default clerkMiddleware(async (auth, req) => {
   }
 
   // Enforce admin-only routes using Clerk publicMetadata (no DB call)
-  const { sessionClaims } = await auth();
   const role = (sessionClaims?.publicMetadata as { role?: string } | null)?.role;
   if (isAdminRoute(req) && role !== "admin") {
     return NextResponse.redirect(new URL("/dashboard", req.url));
