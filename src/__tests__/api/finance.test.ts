@@ -44,7 +44,7 @@ describe("GET /api/finance", () => {
   });
 
   it("returns 500 when getTransactions throws", async () => {
-    mockRequireAuth.mockResolvedValue({ id: "u1", role: "operario" });
+    mockRequireAuth.mockResolvedValue({ id: "u1", role: "member" });
     mockGetTransactions.mockRejectedValue(new Error("DB error"));
     const res = await GET();
     expect(res.status).toBe(500);
@@ -60,8 +60,8 @@ describe("POST /api/finance", () => {
     expect(res.status).toBe(401);
   });
 
-  it("returns 403 when user is operario", async () => {
-    mockRequireAuth.mockResolvedValue({ id: "u1", role: "operario" });
+  it("returns 403 when user is member", async () => {
+    mockRequireAuth.mockResolvedValue({ id: "u1", role: "member" });
     const res = await POST(makeRequest({ tipo: "egreso", monto: 100, descripcion: "test", fecha: "2025-01-01", moneda: "CRC", pais: "CR" }));
     expect(res.status).toBe(403);
     const json = await res.json();

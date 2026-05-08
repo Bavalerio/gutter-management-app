@@ -16,7 +16,7 @@ vi.mock("@/modules/contratos", () => ({
 import { GET, POST } from "@/app/api/contratos/route";
 
 const adminUser = { id: "u1", role: "admin" as const };
-const operarioUser = { id: "u2", role: "operario" as const };
+const memberUser = { id: "u2", role: "member" as const };
 
 function makePostRequest(body: unknown): NextRequest {
   return new NextRequest("http://localhost/api/contratos", {
@@ -36,7 +36,7 @@ describe("GET /api/contratos", () => {
   });
 
   it("returns list of contratos for authenticated user", async () => {
-    mockRequireAuth.mockResolvedValue(operarioUser);
+    mockRequireAuth.mockResolvedValue(memberUser);
     mockFetchContratos.mockResolvedValue([{ id: "c1", numero: "C-2025-001" }]);
     const res = await GET();
     expect(res.status).toBe(200);

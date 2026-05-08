@@ -7,7 +7,7 @@ import { relations, sql } from "drizzle-orm";
 export const profiles = pgTable("profiles", {
   id:                   text("id").primaryKey(),
   full_name:            text("full_name"),
-  role:                 text("role").notNull().default("operario"),
+  role:                 text("role").notNull().default("member"),
   pais_default:         text("pais_default").notNull().default("CR"),
   locale:               text("locale").notNull().default("es"),
   last_password_change: timestamp("last_password_change", { withTimezone: true }),

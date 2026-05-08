@@ -306,7 +306,7 @@
     "cargandoUsuarios": "Cargando usuarios…",
     "roles": {
       "admin": "Admin",
-      "operario": "Operario"
+      "member": "Miembro"
     }
   }
 }

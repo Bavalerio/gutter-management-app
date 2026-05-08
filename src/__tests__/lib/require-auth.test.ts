@@ -21,7 +21,7 @@ describe("requireAuth", () => {
     vi.clearAllMocks();
     // Default: no Clerk publicMetadata role → falls through to Supabase
     mockAuth.mockResolvedValue({ userId: "user_abc", sessionClaims: { publicMetadata: {} } });
-    mockSingle.mockResolvedValue({ data: { role: "operario" }, error: null });
+    mockSingle.mockResolvedValue({ data: { role: "member" }, error: null });
   });
 
   it("returns null when no userId from Clerk", async () => {
@@ -47,10 +47,10 @@ describe("requireAuth", () => {
     expect(result).toEqual({ id: "user_abc", role: "admin" });
   });
 
-  it("defaults to operario when no role anywhere", async () => {
+  it("defaults to member when no role anywhere", async () => {
     mockSingle.mockResolvedValue({ data: null, error: null });
     const result = await requireAuth();
-    expect(result).toEqual({ id: "user_abc", role: "operario" });
+    expect(result).toEqual({ id: "user_abc", role: "member" });
   });
 });
 
@@ -65,8 +65,8 @@ describe("requireAdmin", () => {
     expect(await requireAdmin()).toBeNull();
   });
 
-  it("returns null when user is operario", async () => {
-    mockSingle.mockResolvedValue({ data: { role: "operario" }, error: null });
+  it("returns null when user is member", async () => {
+    mockSingle.mockResolvedValue({ data: { role: "member" }, error: null });
     expect(await requireAdmin()).toBeNull();
   });
 

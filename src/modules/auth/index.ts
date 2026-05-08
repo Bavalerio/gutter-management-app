@@ -3,7 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { cache } from "react";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 
-export type UserRole = "admin" | "operario";
+export type UserRole = "admin" | "member";
 export type Pais = "CR" | "PA";
 
 export interface UserProfile {
@@ -27,7 +27,7 @@ const getProfileFromDB = cache(async (userId: string) => {
   if (!data) {
     // First login — create the row. Ignore if a race already created it.
     try { await sb.from("profiles").insert({ id: userId }); } catch { /* race — row already exists */ }
-    return { full_name: null, role: "operario" as UserRole, pais_default: "CR" as Pais };
+    return { full_name: null, role: "member" as UserRole, pais_default: "CR" as Pais };
   }
   return data;
 });
@@ -48,7 +48,7 @@ export async function getCurrentUser(): Promise<UserProfile> {
     // email is in Clerk's default JWT claims
     email: (sessionClaims as Record<string, unknown>)?.email as string ?? "",
     full_name: profile.full_name ?? null,
-    role: clerkRole ?? (profile.role as UserRole) ?? "operario",
+    role: clerkRole ?? (profile.role as UserRole) ?? "member",
     pais_default: (profile.pais_default as Pais) ?? "CR",
   };
 }

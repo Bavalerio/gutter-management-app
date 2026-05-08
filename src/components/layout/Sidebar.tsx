@@ -16,12 +16,12 @@ type NavKey = "inicio" | "inventario" | "ventas" | "finanzas" | "personal" | "co
 type NavItem = { href: string; key: NavKey; icon: React.ElementType; adminOnly?: boolean };
 
 const nav: NavItem[] = [
-  { href: "/dashboard",  key: "inicio",     icon: LayoutDashboard },
+  { href: "/dashboard",  key: "inicio",     icon: LayoutDashboard, adminOnly: true },
   { href: "/inventario", key: "inventario", icon: Package },
   { href: "/ventas",     key: "ventas",     icon: ShoppingCart },
   { href: "/clientes",   key: "clientes",   icon: Contact },
   { href: "/finanzas",   key: "finanzas",   icon: TrendingUp, adminOnly: true },
-  { href: "/personal",   key: "personal",   icon: Users },
+  { href: "/personal",   key: "personal",   icon: Users, adminOnly: true },
   { href: "/contratos",  key: "contratos",  icon: FileText },
 ];
 

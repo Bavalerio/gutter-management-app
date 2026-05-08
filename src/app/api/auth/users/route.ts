@@ -23,8 +23,8 @@ export async function PATCH(req: NextRequest) {
   if (!user) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   if (user.role !== "admin") return NextResponse.json({ error: "Acceso denegado" }, { status: 403 });
 
-  const { userId, role } = await req.json() as { userId: string; role: "admin" | "operario" };
-  if (!userId || !["admin", "operario"].includes(role)) {
+  const { userId, role } = await req.json() as { userId: string; role: "admin" | "member" };
+  if (!userId || !["admin", "member"].includes(role)) {
     return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });
   }
 

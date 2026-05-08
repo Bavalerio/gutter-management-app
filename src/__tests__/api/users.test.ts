@@ -27,7 +27,7 @@ vi.mock("@/lib/supabase/server", () => ({
 import { GET, PATCH } from "@/app/api/auth/users/route";
 
 const adminUser = { id: "u1", role: "admin" as const };
-const operarioUser = { id: "u2", role: "operario" as const };
+const memberUser = { id: "u2", role: "member" as const };
 
 function makePatchRequest(body: unknown): NextRequest {
   return new NextRequest("http://localhost/api/auth/users", {
@@ -46,8 +46,8 @@ describe("GET /api/auth/users", () => {
     expect(res.status).toBe(401);
   });
 
-  it("returns 403 when user is operario", async () => {
-    mockRequireAuth.mockResolvedValue(operarioUser);
+  it("returns 403 when user is member", async () => {
+    mockRequireAuth.mockResolvedValue(memberUser);
     const res = await GET();
     expect(res.status).toBe(403);
   });
@@ -69,12 +69,12 @@ describe("PATCH /api/auth/users", () => {
 
   it("returns 401 when not authenticated", async () => {
     mockRequireAuth.mockResolvedValue(null);
-    const res = await PATCH(makePatchRequest({ userId: "u2", role: "operario" }));
+    const res = await PATCH(makePatchRequest({ userId: "u2", role: "member" }));
     expect(res.status).toBe(401);
   });
 
-  it("returns 403 when user is operario", async () => {
-    mockRequireAuth.mockResolvedValue(operarioUser);
+  it("returns 403 when user is member", async () => {
+    mockRequireAuth.mockResolvedValue(memberUser);
     const res = await PATCH(makePatchRequest({ userId: "u3", role: "admin" }));
     expect(res.status).toBe(403);
   });
@@ -87,7 +87,7 @@ describe("PATCH /api/auth/users", () => {
 
   it("returns 400 when userId is missing", async () => {
     mockRequireAuth.mockResolvedValue(adminUser);
-    const res = await PATCH(makePatchRequest({ role: "operario" }));
+    const res = await PATCH(makePatchRequest({ role: "member" }));
     expect(res.status).toBe(400);
   });
 
