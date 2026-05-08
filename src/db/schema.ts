@@ -15,116 +15,27 @@ export const profiles = pgTable("profiles", {
 });
 
 // ── Inventory ─────────────────────────────────────────────────────────────────
-export const laminas = pgTable("laminas", {
-  id:              uuid("id").primaryKey().defaultRandom(),
-  tipo_calibre:    text("tipo_calibre").notNull(),
-  ancho:           integer("ancho").notNull(),
-  largo:           numeric("largo", { precision: 10, scale: 2 }).notNull(),
-  cantidad:        integer("cantidad").notNull().default(0),
-  precio_unitario: numeric("precio_unitario", { precision: 12, scale: 2 }),
-  notas:           text("notas"),
-  created_by:      text("created_by").references(() => profiles.id, { onDelete: "set null" }),
-  created_at:      timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updated_at:      timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
-
-export const tornillos = pgTable("tornillos", {
-  id:              uuid("id").primaryKey().defaultRandom(),
-  tipo:            text("tipo").notNull(),
-  longitud:        numeric("longitud", { precision: 10, scale: 2 }).notNull(),
-  cantidad:        integer("cantidad").notNull().default(0),
-  precio_unitario: numeric("precio_unitario", { precision: 12, scale: 2 }),
-  notas:           text("notas"),
-  created_by:      text("created_by").references(() => profiles.id, { onDelete: "set null" }),
-  created_at:      timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updated_at:      timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
-
-export const duretanes = pgTable("duretanes", {
-  id:              uuid("id").primaryKey().defaultRandom(),
-  tipo:            text("tipo").notNull(),
-  cantidad:        integer("cantidad").notNull().default(0),
-  precio_unitario: numeric("precio_unitario", { precision: 12, scale: 2 }),
-  notas:           text("notas"),
-  created_by:      text("created_by").references(() => profiles.id, { onDelete: "set null" }),
-  created_at:      timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updated_at:      timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
-
-export const herramientas = pgTable("herramientas", {
+export const inventoryItems = pgTable("inventory_items", {
   id:         uuid("id").primaryKey().defaultRandom(),
+  categoria:  text("categoria").notNull(),
   nombre:     text("nombre").notNull(),
-  estado:     text("estado").notNull().default("bueno"),
-  cantidad:   integer("cantidad").notNull().default(0),
+  cantidad:   numeric("cantidad", { precision: 12, scale: 2 }).notNull().default("0"),
+  precio:     numeric("precio", { precision: 12, scale: 2 }),
+  atributos:  jsonb("atributos").notNull().default(sql`'{}'::jsonb`),
   notas:      text("notas"),
   created_by: text("created_by").references(() => profiles.id, { onDelete: "set null" }),
+  updated_by: text("updated_by").references(() => profiles.id, { onDelete: "set null" }),
   created_at: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updated_at: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const canoas = pgTable("canoas", {
-  id:               uuid("id").primaryKey().defaultRandom(),
-  calibre:          text("calibre").notNull(),
-  tamano_pulgadas:  numeric("tamano_pulgadas", { precision: 10, scale: 2 }).notNull(),
-  longitud:         numeric("longitud", { precision: 10, scale: 2 }).notNull(),
-  cantidad:         numeric("cantidad", { precision: 10, scale: 2 }).notNull().default("0"),
-  precio_por_metro: numeric("precio_por_metro", { precision: 12, scale: 2 }),
-  notas:            text("notas"),
-  created_by:       text("created_by").references(() => profiles.id, { onDelete: "set null" }),
-  created_at:       timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updated_at:       timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
-
-export const bajantes = pgTable("bajantes", {
-  id:               uuid("id").primaryKey().defaultRandom(),
-  tipo:             text("tipo").notNull(),
-  calibre:          text("calibre").notNull(),
-  tamano_pulgadas:  numeric("tamano_pulgadas", { precision: 10, scale: 2 }).notNull(),
-  longitud:         numeric("longitud", { precision: 10, scale: 2 }).notNull(),
-  cantidad:         numeric("cantidad", { precision: 10, scale: 2 }).notNull().default("0"),
-  precio_por_metro: numeric("precio_por_metro", { precision: 12, scale: 2 }),
-  notas:            text("notas"),
-  created_by:       text("created_by").references(() => profiles.id, { onDelete: "set null" }),
-  created_at:       timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updated_at:       timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
-
-export const cumbreras = pgTable("cumbreras", {
-  id:               uuid("id").primaryKey().defaultRandom(),
-  calibre:          text("calibre").notNull(),
-  tamano_pulgadas:  numeric("tamano_pulgadas", { precision: 10, scale: 2 }).notNull(),
-  longitud:         numeric("longitud", { precision: 10, scale: 2 }).notNull(),
-  cantidad:         numeric("cantidad", { precision: 10, scale: 2 }).notNull().default("0"),
-  precio_por_metro: numeric("precio_por_metro", { precision: 12, scale: 2 }),
-  notas:            text("notas"),
-  created_by:       text("created_by").references(() => profiles.id, { onDelete: "set null" }),
-  created_at:       timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updated_at:       timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
-
-export const conos = pgTable("conos", {
-  id:               uuid("id").primaryKey().defaultRandom(),
-  longitud:         numeric("longitud", { precision: 10, scale: 2 }).notNull(),
-  cantidad:         numeric("cantidad", { precision: 10, scale: 2 }).notNull().default("0"),
-  precio_por_metro: numeric("precio_por_metro", { precision: 12, scale: 2 }),
-  notas:            text("notas"),
-  created_by:       text("created_by").references(() => profiles.id, { onDelete: "set null" }),
-  created_at:       timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updated_at:       timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
-
-export const otrosMateriales = pgTable("otros_materiales", {
-  id:               uuid("id").primaryKey().defaultRandom(),
-  descripcion:      text("descripcion").notNull(),
-  calibre:          text("calibre"),
-  tamano_pulgadas:  numeric("tamano_pulgadas", { precision: 10, scale: 2 }),
-  longitud:         numeric("longitud", { precision: 10, scale: 2 }),
-  cantidad:         numeric("cantidad", { precision: 10, scale: 2 }).notNull().default("0"),
-  precio_por_metro: numeric("precio_por_metro", { precision: 12, scale: 2 }),
-  notas:            text("notas"),
-  created_by:       text("created_by").references(() => profiles.id, { onDelete: "set null" }),
-  created_at:       timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updated_at:       timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+export const inventoryChanges = pgTable("inventory_changes", {
+  id:         uuid("id").primaryKey().defaultRandom(),
+  item_id:    uuid("item_id").notNull().references(() => inventoryItems.id, { onDelete: "cascade" }),
+  changed_by: text("changed_by").references(() => profiles.id, { onDelete: "set null" }),
+  accion:     text("accion").notNull(),
+  snapshot:   jsonb("snapshot").notNull(),
+  created_at: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 // ── Clientes ──────────────────────────────────────────────────────────────────

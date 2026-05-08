@@ -1,21 +1,18 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Trash2, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { formatCurrency, cn } from "@/lib/utils";
-import type {
-  Lamina, Tornillo, Duretane,
-  Canoa, Bajante, Cumbrera, Cono, OtroMaterial,
-} from "@/modules/inventory";
+import type { InventoryItem, InventoryItemType } from "@/modules/inventory";
 import type { CreateVentaItemInput, Moneda, Pais, VentaTipo } from "@/modules/sales";
 import type { Cliente } from "@/modules/clientes";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-type PhysicalType = "lamina" | "tornillo" | "duretane" | "canoa" | "bajante" | "cumbrera" | "cono" | "otro_material";
+type PhysicalType = Exclude<InventoryItemType, "herramienta">;
 type ServiceType  = "soldadura" | "remodelacion" | "servicio";
 type LineItemType = PhysicalType | ServiceType;
 
@@ -40,9 +37,7 @@ interface InventoryOption {
 }
 
 interface Props {
-  laminas: Lamina[]; tornillos: Tornillo[]; duretanes: Duretane[];
-  canoas: Canoa[]; bajantes: Bajante[]; cumbreras: Cumbrera[];
-  conos: Cono[]; otros: OtroMaterial[];
+  items: InventoryItem[];
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -149,7 +144,7 @@ function ClientePicker({
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export function NuevaVentaForm({ laminas, tornillos, duretanes, canoas, bajantes, cumbreras, conos, otros }: Props) {
+export function NuevaVentaForm({ items: inventoryItems }: Props) {
   const router = useRouter();
   const t = useTranslations("ventas");
   const tc = useTranslations("common");
@@ -179,16 +174,16 @@ export function NuevaVentaForm({ laminas, tornillos, duretanes, canoas, bajantes
   };
 
   const disp = ti("disponible");
-  const inventoryOptions: InventoryOption[] = [
-    ...laminas.map(l => ({ value: l.id, label: `${typeLabels.lamina} ${l.tipo_calibre} ${l.ancho}cm — ${l.cantidad} ${disp}`, type: "lamina" as const, precio: l.precio_unitario ?? 0 })),
-    ...tornillos.map(t => ({ value: t.id, label: `${typeLabels.tornillo} ${t.tipo} ${t.longitud}" — ${t.cantidad} ${disp}`, type: "tornillo" as const, precio: t.precio_unitario ?? 0 })),
-    ...duretanes.map(d => ({ value: d.id, label: `${typeLabels.duretane}: ${d.tipo} — ${d.cantidad} ${disp}`, type: "duretane" as const, precio: d.precio_unitario ?? 0 })),
-    ...canoas.map(c => ({ value: c.id, label: `${typeLabels.canoa} ${c.calibre} ${c.tamano_pulgadas}" — ${c.cantidad}m ${disp}`, type: "canoa" as const, precio: c.precio_por_metro ?? 0 })),
-    ...bajantes.map(b => ({ value: b.id, label: `${typeLabels.bajante} ${b.tipo} ${b.tamano_pulgadas}" — ${b.cantidad}m ${disp}`, type: "bajante" as const, precio: b.precio_por_metro ?? 0 })),
-    ...cumbreras.map(c => ({ value: c.id, label: `${typeLabels.cumbrera} ${c.calibre} ${c.tamano_pulgadas}" — ${c.cantidad}m ${disp}`, type: "cumbrera" as const, precio: c.precio_por_metro ?? 0 })),
-    ...conos.map(c => ({ value: c.id, label: `${typeLabels.cono} ${c.longitud}m — ${c.cantidad} ${disp}`, type: "cono" as const, precio: c.precio_por_metro ?? 0 })),
-    ...otros.map(o => ({ value: o.id, label: `${o.descripcion} — ${o.cantidad} ${disp}`, type: "otro_material" as const, precio: o.precio_por_metro ?? 0 })),
-  ];
+  const inventoryOptions = useMemo<InventoryOption[]>(() => {
+    return inventoryItems
+      .filter(i => i.categoria !== "herramienta")
+      .map(i => ({
+        value: i.id,
+        label: `${(typeLabels as Record<string, string>)[i.categoria] ?? i.categoria} ${i.nombre} — ${i.cantidad} ${disp}`,
+        type: i.categoria as PhysicalType,
+        precio: i.precio ?? 0,
+      }));
+  }, [inventoryItems, disp, typeLabels]);
 
   function addItem() { setItems(prev => [...prev, newLineItem()]); }
   function removeItem(key: number) { setItems(prev => prev.filter(i => i.key !== key)); }

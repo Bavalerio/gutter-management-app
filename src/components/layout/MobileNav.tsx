@@ -34,6 +34,7 @@ export function MobileNav({ role }: { role: UserRole }) {
             <Link
               key={href}
               href={href}
+              prefetch={false}
               className={cn(
                 "flex-1 flex flex-col items-center gap-1 py-2 text-xs font-medium transition-colors",
                 active ? "text-primary-600" : "text-gray-400"

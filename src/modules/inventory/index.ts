@@ -1,39 +1,33 @@
 // PUBLIC INTERFACE — only import from this file, never from queries/*
 export type {
-  Lamina, Tornillo, Duretane, Herramienta,
-  Canoa, Bajante, Cumbrera, Cono, OtroMaterial,
+  InventoryItem, InventoryChange,
   InventoryItemType, ServiceItemType, VentaItemType,
   InventorySummary, LowStockAlert,
-  CreateLaminaInput, CreateTornilloInput, CreateDuretaneInput, CreateHerramientaInput,
-  CreateCanoaInput, CreateBajanteInput, CreateCumbreraInput, CreateConoInput, CreateOtroMaterialInput,
   SaleLineItemRef,
 } from "./types";
 
-import { fetchLaminas, createLamina, updateLamina, deleteLamina } from "./queries/laminas";
-import { fetchTornillos, createTornillo, updateTornillo, deleteTornillo } from "./queries/tornillos";
-import { fetchDuretanes, createDuretane, updateDuretane, deleteDuretane } from "./queries/duretanes";
-import { fetchHerramientas, createHerramienta, updateHerramienta, deleteHerramienta } from "./queries/herramientas";
-import { fetchCanoas, createCanoa, updateCanoa, deleteCanoa } from "./queries/canoas";
-import { fetchBajantes, createBajante, updateBajante, deleteBajante } from "./queries/bajantes";
-import { fetchCumbreras, createCumbrera, updateCumbrera, deleteCumbrera } from "./queries/cumbreras";
-import { fetchConos, createCono, updateCono, deleteCono } from "./queries/conos";
-import { fetchOtrosMateriales, createOtroMaterial, updateOtroMaterial, deleteOtroMaterial } from "./queries/otros_materiales";
+import {
+  fetchItems,
+  fetchItemById,
+  createInventoryItem,
+  updateInventoryItem,
+  deleteInventoryItem,
+} from "./queries/items";
 
-import type {
-  InventoryItemType, InventorySummary, LowStockAlert,
-  CreateLaminaInput, CreateTornilloInput, CreateDuretaneInput, CreateHerramientaInput,
-  CreateCanoaInput, CreateBajanteInput, CreateCumbreraInput, CreateConoInput, CreateOtroMaterialInput,
-} from "./types";
+import type { InventoryItemType, InventorySummary, LowStockAlert } from "./types";
 
-export const getLaminas = fetchLaminas;
-export const getTornillos = fetchTornillos;
-export const getDuretanes = fetchDuretanes;
-export const getHerramientas = fetchHerramientas;
-export const getCanoas = fetchCanoas;
-export const getBajantes = fetchBajantes;
-export const getCumbreras = fetchCumbreras;
-export const getConos = fetchConos;
-export const getOtrosMateriales = fetchOtrosMateriales;
+export { fetchItems, fetchItemById, createInventoryItem, updateInventoryItem, deleteInventoryItem };
+
+// Backward-compatible per-category getters (used by ventas page and others)
+export const getLaminas         = () => fetchItems("lamina");
+export const getTornillos       = () => fetchItems("tornillo");
+export const getDuretanes       = () => fetchItems("duretane");
+export const getHerramientas    = () => fetchItems("herramienta");
+export const getCanoas          = () => fetchItems("canoa");
+export const getBajantes        = () => fetchItems("bajante");
+export const getCumbreras       = () => fetchItems("cumbrera");
+export const getConos           = () => fetchItems("cono");
+export const getOtrosMateriales = () => fetchItems("otro_material");
 
 const THRESHOLDS: Record<string, number> = {
   lamina: 10, tornillo: 50, duretane: 2,
@@ -41,84 +35,145 @@ const THRESHOLDS: Record<string, number> = {
 };
 
 export async function getLowStockAlerts(): Promise<LowStockAlert[]> {
-  const [laminas, tornillos, duretanes, canoas, bajantes, cumbreras, conos, otros] = await Promise.all([
-    fetchLaminas(), fetchTornillos(), fetchDuretanes(),
-    fetchCanoas(), fetchBajantes(), fetchCumbreras(), fetchConos(), fetchOtrosMateriales(),
-  ]);
-
+  const items = await fetchItems();
   const alerts: LowStockAlert[] = [];
 
-  laminas.filter(l => l.cantidad < THRESHOLDS.lamina).forEach(l =>
-    alerts.push({ type: "lamina", id: l.id, name: `${l.tipo_calibre} ${l.ancho}cm`, cantidad: l.cantidad, threshold: THRESHOLDS.lamina }));
-  tornillos.filter(t => t.cantidad < THRESHOLDS.tornillo).forEach(t =>
-    alerts.push({ type: "tornillo", id: t.id, name: `Tornillo ${t.tipo} ${t.longitud}"`, cantidad: t.cantidad, threshold: THRESHOLDS.tornillo }));
-  duretanes.filter(d => d.cantidad < THRESHOLDS.duretane).forEach(d =>
-    alerts.push({ type: "duretane", id: d.id, name: d.tipo, cantidad: d.cantidad, threshold: THRESHOLDS.duretane }));
-  canoas.filter(c => c.cantidad < THRESHOLDS.canoa).forEach(c =>
-    alerts.push({ type: "canoa", id: c.id, name: `Canoa ${c.calibre} ${c.tamano_pulgadas}"`, cantidad: c.cantidad, threshold: THRESHOLDS.canoa }));
-  bajantes.filter(b => b.cantidad < THRESHOLDS.bajante).forEach(b =>
-    alerts.push({ type: "bajante", id: b.id, name: `Bajante ${b.tipo} ${b.tamano_pulgadas}"`, cantidad: b.cantidad, threshold: THRESHOLDS.bajante }));
-  cumbreras.filter(c => c.cantidad < THRESHOLDS.cumbrera).forEach(c =>
-    alerts.push({ type: "cumbrera", id: c.id, name: `Cumbrera ${c.calibre} ${c.tamano_pulgadas}"`, cantidad: c.cantidad, threshold: THRESHOLDS.cumbrera }));
-  conos.filter(c => c.cantidad < THRESHOLDS.cono).forEach(c =>
-    alerts.push({ type: "cono", id: c.id, name: `Cono ${c.longitud}m`, cantidad: c.cantidad, threshold: THRESHOLDS.cono }));
-  otros.filter(o => o.cantidad < THRESHOLDS.otro_material).forEach(o =>
-    alerts.push({ type: "otro_material", id: o.id, name: o.descripcion, cantidad: o.cantidad, threshold: THRESHOLDS.otro_material }));
+  for (const item of items) {
+    const threshold = THRESHOLDS[item.categoria];
+    if (threshold !== undefined && item.cantidad < threshold) {
+      alerts.push({
+        type: item.categoria,
+        id: item.id,
+        name: item.nombre,
+        cantidad: item.cantidad,
+        threshold,
+      });
+    }
+  }
 
   return alerts;
 }
 
 export async function getInventorySummary(): Promise<InventorySummary> {
-  const [laminas, tornillos, duretanes, herramientas, canoas, bajantes, cumbreras, conos, otros] = await Promise.all([
-    fetchLaminas(), fetchTornillos(), fetchDuretanes(), fetchHerramientas(),
-    fetchCanoas(), fetchBajantes(), fetchCumbreras(), fetchConos(), fetchOtrosMateriales(),
-  ]);
+  const items = await fetchItems();
+
+  const byCategoria = (cat: InventoryItemType) => items.filter(i => i.categoria === cat);
+
+  const summarize = (cat: InventoryItemType) => {
+    const group = byCategoria(cat);
+    return {
+      total: group.reduce((s, i) => s + i.cantidad, 0),
+      low_stock: group.filter(i => i.cantidad < (THRESHOLDS[cat] ?? 0)).length,
+    };
+  };
+
+  const herramientas = byCategoria("herramienta");
 
   return {
-    laminas: { total: laminas.reduce((s, l) => s + l.cantidad, 0), low_stock: laminas.filter(l => l.cantidad < THRESHOLDS.lamina).length },
-    tornillos: { total: tornillos.reduce((s, t) => s + t.cantidad, 0), low_stock: tornillos.filter(t => t.cantidad < THRESHOLDS.tornillo).length },
-    duretanes: { total: duretanes.reduce((s, d) => s + d.cantidad, 0), low_stock: duretanes.filter(d => d.cantidad < THRESHOLDS.duretane).length },
-    herramientas: { total: herramientas.reduce((s, h) => s + h.cantidad, 0), damaged: herramientas.filter(h => h.estado === "dañado").length },
-    canoas: { total: canoas.reduce((s, c) => s + c.cantidad, 0), low_stock: canoas.filter(c => c.cantidad < THRESHOLDS.canoa).length },
-    bajantes: { total: bajantes.reduce((s, b) => s + b.cantidad, 0), low_stock: bajantes.filter(b => b.cantidad < THRESHOLDS.bajante).length },
-    cumbreras: { total: cumbreras.reduce((s, c) => s + c.cantidad, 0), low_stock: cumbreras.filter(c => c.cantidad < THRESHOLDS.cumbrera).length },
-    conos: { total: conos.reduce((s, c) => s + c.cantidad, 0), low_stock: conos.filter(c => c.cantidad < THRESHOLDS.cono).length },
-    otros_materiales: { total: otros.reduce((s, o) => s + o.cantidad, 0), low_stock: otros.filter(o => o.cantidad < THRESHOLDS.otro_material).length },
+    laminas:          summarize("lamina"),
+    tornillos:        summarize("tornillo"),
+    duretanes:        summarize("duretane"),
+    herramientas: {
+      total:   herramientas.reduce((s, i) => s + i.cantidad, 0),
+      damaged: herramientas.filter(i => (i.atributos as Record<string, unknown>)?.estado === "dañado").length,
+    },
+    canoas:           summarize("canoa"),
+    bajantes:         summarize("bajante"),
+    cumbreras:        summarize("cumbrera"),
+    conos:            summarize("cono"),
+    otros_materiales: summarize("otro_material"),
   };
 }
 
+// ── Normalization ─────────────────────────────────────────────────────────────
+
+function normalizeItem(type: InventoryItemType, data: Record<string, unknown>) {
+  const cantidad = Number(data.cantidad ?? 0);
+  const notas = (data.notas as string) || null;
+
+  switch (type) {
+    case "lamina": return {
+      nombre: `${data.tipo_calibre} ${data.ancho}cm x ${data.largo}m`,
+      cantidad, notas,
+      precio: data.precio_unitario != null && data.precio_unitario !== "" ? Number(data.precio_unitario) : null,
+      atributos: { tipo_calibre: data.tipo_calibre, ancho: Number(data.ancho), largo: Number(data.largo) },
+    };
+    case "tornillo": return {
+      nombre: `Tornillo ${data.tipo} ${data.longitud}"`,
+      cantidad, notas,
+      precio: data.precio_unitario != null && data.precio_unitario !== "" ? Number(data.precio_unitario) : null,
+      atributos: { tipo: data.tipo, longitud: Number(data.longitud) },
+    };
+    case "duretane": return {
+      nombre: String(data.tipo),
+      cantidad, notas,
+      precio: data.precio_unitario != null && data.precio_unitario !== "" ? Number(data.precio_unitario) : null,
+      atributos: { tipo: data.tipo },
+    };
+    case "herramienta": return {
+      nombre: String(data.nombre),
+      cantidad, notas,
+      precio: null,
+      atributos: { estado: data.estado },
+    };
+    case "canoa": return {
+      nombre: `Canoa ${data.calibre} ${data.tamano_pulgadas}"`,
+      cantidad, notas,
+      precio: data.precio_por_metro != null && data.precio_por_metro !== "" ? Number(data.precio_por_metro) : null,
+      atributos: { calibre: data.calibre, tamano_pulgadas: Number(data.tamano_pulgadas), longitud: Number(data.longitud) },
+    };
+    case "bajante": return {
+      nombre: `Bajante ${data.tipo} ${data.calibre} ${data.tamano_pulgadas}"`,
+      cantidad, notas,
+      precio: data.precio_por_metro != null && data.precio_por_metro !== "" ? Number(data.precio_por_metro) : null,
+      atributos: { tipo: data.tipo, calibre: data.calibre, tamano_pulgadas: Number(data.tamano_pulgadas), longitud: Number(data.longitud) },
+    };
+    case "cumbrera": return {
+      nombre: `Cumbrera ${data.calibre} ${data.tamano_pulgadas}"`,
+      cantidad, notas,
+      precio: data.precio_por_metro != null && data.precio_por_metro !== "" ? Number(data.precio_por_metro) : null,
+      atributos: { calibre: data.calibre, tamano_pulgadas: Number(data.tamano_pulgadas), longitud: Number(data.longitud) },
+    };
+    case "cono": return {
+      nombre: `Cono ${data.longitud}m`,
+      cantidad, notas,
+      precio: data.precio_por_metro != null && data.precio_por_metro !== "" ? Number(data.precio_por_metro) : null,
+      atributos: { longitud: Number(data.longitud) },
+    };
+    case "otro_material": return {
+      nombre: String(data.descripcion),
+      cantidad, notas,
+      precio: data.precio_por_metro != null && data.precio_por_metro !== "" ? Number(data.precio_por_metro) : null,
+      atributos: {
+        ...(data.calibre ? { calibre: data.calibre } : {}),
+        ...(data.tamano_pulgadas ? { tamano_pulgadas: Number(data.tamano_pulgadas) } : {}),
+        ...(data.longitud ? { longitud: Number(data.longitud) } : {}),
+      },
+    };
+  }
+}
+
+// ── CRUD wrappers (receive flat form data) ────────────────────────────────────
+
 export async function createItem(type: InventoryItemType, data: unknown) {
-  if (type === "lamina") return createLamina(data as CreateLaminaInput);
-  if (type === "tornillo") return createTornillo(data as CreateTornilloInput);
-  if (type === "duretane") return createDuretane(data as CreateDuretaneInput);
-  if (type === "herramienta") return createHerramienta(data as CreateHerramientaInput);
-  if (type === "canoa") return createCanoa(data as CreateCanoaInput);
-  if (type === "bajante") return createBajante(data as CreateBajanteInput);
-  if (type === "cumbrera") return createCumbrera(data as CreateCumbreraInput);
-  if (type === "cono") return createCono(data as CreateConoInput);
-  return createOtroMaterial(data as CreateOtroMaterialInput);
+  const d = data as Record<string, unknown>;
+  const normalized = normalizeItem(type, d);
+  return createInventoryItem({
+    categoria:  type,
+    ...normalized,
+    created_by: (d.created_by as string) ?? null,
+  });
 }
 
 export async function updateItem(type: InventoryItemType, id: string, data: unknown) {
-  if (type === "lamina") return updateLamina(id, data as Partial<CreateLaminaInput>);
-  if (type === "tornillo") return updateTornillo(id, data as Partial<CreateTornilloInput>);
-  if (type === "duretane") return updateDuretane(id, data as Partial<CreateDuretaneInput>);
-  if (type === "herramienta") return updateHerramienta(id, data as Partial<CreateHerramientaInput>);
-  if (type === "canoa") return updateCanoa(id, data as Partial<CreateCanoaInput>);
-  if (type === "bajante") return updateBajante(id, data as Partial<CreateBajanteInput>);
-  if (type === "cumbrera") return updateCumbrera(id, data as Partial<CreateCumbreraInput>);
-  if (type === "cono") return updateCono(id, data as Partial<CreateConoInput>);
-  return updateOtroMaterial(id, data as Partial<CreateOtroMaterialInput>);
+  const d = data as Record<string, unknown>;
+  const normalized = normalizeItem(type, d);
+  return updateInventoryItem(id, {
+    ...normalized,
+    updated_by: (d.updated_by as string) ?? null,
+  });
 }
 
 export async function deleteItem(type: InventoryItemType, id: string) {
-  if (type === "lamina") return deleteLamina(id);
-  if (type === "tornillo") return deleteTornillo(id);
-  if (type === "duretane") return deleteDuretane(id);
-  if (type === "herramienta") return deleteHerramienta(id);
-  if (type === "canoa") return deleteCanoa(id);
-  if (type === "bajante") return deleteBajante(id);
-  if (type === "cumbrera") return deleteCumbrera(id);
-  if (type === "cono") return deleteCono(id);
-  return deleteOtroMaterial(id);
+  return deleteInventoryItem(id);
 }

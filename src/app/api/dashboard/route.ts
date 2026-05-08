@@ -14,47 +14,47 @@ export async function GET() {
       inv_laminas AS (
         SELECT COALESCE(SUM(cantidad), 0)::int                              AS total,
                (COUNT(*) FILTER (WHERE cantidad < 10))::int                AS low_stock
-        FROM laminas
+        FROM inventory_items WHERE categoria = 'lamina'
       ),
       inv_tornillos AS (
         SELECT COALESCE(SUM(cantidad), 0)::int                              AS total,
                (COUNT(*) FILTER (WHERE cantidad < 50))::int                AS low_stock
-        FROM tornillos
+        FROM inventory_items WHERE categoria = 'tornillo'
       ),
       inv_duretanes AS (
         SELECT COALESCE(SUM(cantidad), 0)::int                              AS total,
                (COUNT(*) FILTER (WHERE cantidad < 2))::int                 AS low_stock
-        FROM duretanes
+        FROM inventory_items WHERE categoria = 'duretane'
       ),
       inv_herramientas AS (
         SELECT COALESCE(SUM(cantidad), 0)::int                              AS total,
-               (COUNT(*) FILTER (WHERE estado = 'dañado'))::int            AS damaged
-        FROM herramientas
+               (COUNT(*) FILTER (WHERE atributos->>'estado' = 'dañado'))::int AS damaged
+        FROM inventory_items WHERE categoria = 'herramienta'
       ),
       inv_canoas AS (
         SELECT COALESCE(SUM(cantidad::numeric), 0)::float8                  AS total,
                (COUNT(*) FILTER (WHERE cantidad::numeric < 5))::int        AS low_stock
-        FROM canoas
+        FROM inventory_items WHERE categoria = 'canoa'
       ),
       inv_bajantes AS (
         SELECT COALESCE(SUM(cantidad::numeric), 0)::float8                  AS total,
                (COUNT(*) FILTER (WHERE cantidad::numeric < 5))::int        AS low_stock
-        FROM bajantes
+        FROM inventory_items WHERE categoria = 'bajante'
       ),
       inv_cumbreras AS (
         SELECT COALESCE(SUM(cantidad::numeric), 0)::float8                  AS total,
                (COUNT(*) FILTER (WHERE cantidad::numeric < 5))::int        AS low_stock
-        FROM cumbreras
+        FROM inventory_items WHERE categoria = 'cumbrera'
       ),
       inv_conos AS (
         SELECT COALESCE(SUM(cantidad::numeric), 0)::float8                  AS total,
                (COUNT(*) FILTER (WHERE cantidad::numeric < 5))::int        AS low_stock
-        FROM conos
+        FROM inventory_items WHERE categoria = 'cono'
       ),
       inv_otros AS (
         SELECT COALESCE(SUM(cantidad::numeric), 0)::float8                  AS total,
                (COUNT(*) FILTER (WHERE cantidad::numeric < 3))::int        AS low_stock
-        FROM otros_materiales
+        FROM inventory_items WHERE categoria = 'otro_material'
       ),
       fin AS (
         SELECT
@@ -68,41 +68,35 @@ export async function GET() {
         SELECT COUNT(*)::int AS num_ventas FROM ventas WHERE anulada = false
       ),
       alerts AS (
-        SELECT 'lamina'::text AS type, id::text,
-               (tipo_calibre || ' ' || ancho::text || 'cm') AS name,
-               cantidad::int AS cantidad, 10 AS threshold
-        FROM laminas WHERE cantidad < 10
+        SELECT 'lamina'::text AS type, id::text, nombre AS name,
+               cantidad::numeric::int AS cantidad, 10 AS threshold
+        FROM inventory_items WHERE categoria = 'lamina' AND cantidad < 10
         UNION ALL
-        SELECT 'tornillo', id::text,
-               ('Tornillo ' || tipo || ' ' || longitud::text || '"'),
-               cantidad::int, 50
-        FROM tornillos WHERE cantidad < 50
+        SELECT 'tornillo', id::text, nombre,
+               cantidad::numeric::int, 50
+        FROM inventory_items WHERE categoria = 'tornillo' AND cantidad < 50
         UNION ALL
-        SELECT 'duretane', id::text, tipo, cantidad::int, 2
-        FROM duretanes WHERE cantidad < 2
+        SELECT 'duretane', id::text, nombre, cantidad::numeric::int, 2
+        FROM inventory_items WHERE categoria = 'duretane' AND cantidad < 2
         UNION ALL
-        SELECT 'canoa', id::text,
-               ('Canoa ' || calibre || ' ' || tamano_pulgadas::text || '"'),
+        SELECT 'canoa', id::text, nombre,
                cantidad::numeric::int, 5
-        FROM canoas WHERE cantidad::numeric < 5
+        FROM inventory_items WHERE categoria = 'canoa' AND cantidad::numeric < 5
         UNION ALL
-        SELECT 'bajante', id::text,
-               ('Bajante ' || tipo || ' ' || tamano_pulgadas::text || '"'),
+        SELECT 'bajante', id::text, nombre,
                cantidad::numeric::int, 5
-        FROM bajantes WHERE cantidad::numeric < 5
+        FROM inventory_items WHERE categoria = 'bajante' AND cantidad::numeric < 5
         UNION ALL
-        SELECT 'cumbrera', id::text,
-               ('Cumbrera ' || calibre || ' ' || tamano_pulgadas::text || '"'),
+        SELECT 'cumbrera', id::text, nombre,
                cantidad::numeric::int, 5
-        FROM cumbreras WHERE cantidad::numeric < 5
+        FROM inventory_items WHERE categoria = 'cumbrera' AND cantidad::numeric < 5
         UNION ALL
-        SELECT 'cono', id::text,
-               ('Cono ' || longitud::text || 'm'),
+        SELECT 'cono', id::text, nombre,
                cantidad::numeric::int, 5
-        FROM conos WHERE cantidad::numeric < 5
+        FROM inventory_items WHERE categoria = 'cono' AND cantidad::numeric < 5
         UNION ALL
-        SELECT 'otro_material', id::text, descripcion, cantidad::numeric::int, 3
-        FROM otros_materiales WHERE cantidad::numeric < 3
+        SELECT 'otro_material', id::text, nombre, cantidad::numeric::int, 3
+        FROM inventory_items WHERE categoria = 'otro_material' AND cantidad::numeric < 3
       )
     SELECT jsonb_build_object(
       'inventory', jsonb_build_object(

@@ -17,6 +17,8 @@ DROP FUNCTION IF EXISTS public.set_updated_at()                  CASCADE;
 DROP FUNCTION IF EXISTS public.handle_new_user()                 CASCADE;
 DROP FUNCTION IF EXISTS public.seed_dev_data()                   CASCADE;
 
+DROP TABLE IF EXISTS inventory_changes  CASCADE;
+DROP TABLE IF EXISTS inventory_items    CASCADE;
 DROP TABLE IF EXISTS venta_audit_log    CASCADE;
 DROP TABLE IF EXISTS venta_items        CASCADE;
 DROP TABLE IF EXISTS finanzas           CASCADE;
@@ -26,15 +28,6 @@ DROP TABLE IF EXISTS ventas             CASCADE;
 DROP TABLE IF EXISTS asistencia         CASCADE;
 DROP TABLE IF EXISTS personal           CASCADE;
 DROP TABLE IF EXISTS clientes           CASCADE;
-DROP TABLE IF EXISTS otros_materiales   CASCADE;
-DROP TABLE IF EXISTS conos              CASCADE;
-DROP TABLE IF EXISTS cumbreras          CASCADE;
-DROP TABLE IF EXISTS bajantes           CASCADE;
-DROP TABLE IF EXISTS canoas             CASCADE;
-DROP TABLE IF EXISTS herramientas       CASCADE;
-DROP TABLE IF EXISTS duretanes          CASCADE;
-DROP TABLE IF EXISTS tornillos          CASCADE;
-DROP TABLE IF EXISTS laminas            CASCADE;
 DROP TABLE IF EXISTS profiles           CASCADE;
 
 DROP SEQUENCE IF EXISTS factura_seq CASCADE;
@@ -51,12 +44,12 @@ $$ LANGUAGE plpgsql;
 
 -- ── PARTE 3: TABLAS ──────────────────────────────────────────
 
--- profiles (id = Clerk user ID, tipo TEXT)
+-- profiles (id = Clerk user ID)
 CREATE TABLE profiles (
   id                   TEXT        PRIMARY KEY,
   full_name            TEXT,
-  role                 TEXT        NOT NULL DEFAULT 'operario'
-                                   CHECK (role IN ('admin', 'operario')),
+  role                 TEXT        NOT NULL DEFAULT 'member'
+                                   CHECK (role IN ('admin', 'member')),
   pais_default         TEXT        NOT NULL DEFAULT 'CR'
                                    CHECK (pais_default IN ('CR', 'PA')),
   locale               TEXT        NOT NULL DEFAULT 'es'
@@ -80,171 +73,42 @@ CREATE POLICY "Users can update own profile"
   ON profiles FOR UPDATE TO authenticated
   USING (auth.uid()::TEXT = id);
 
--- laminas
-CREATE TABLE laminas (
-  id              UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
-  tipo_calibre    TEXT        NOT NULL,
-  ancho           SMALLINT    NOT NULL CHECK (ancho IN (91, 122)),
-  largo           NUMERIC(6,2) NOT NULL CHECK (largo > 0),
-  cantidad        INTEGER     NOT NULL DEFAULT 0 CHECK (cantidad >= 0),
-  precio_unitario NUMERIC(12,2),
-  notas           TEXT,
-  created_by      TEXT        REFERENCES profiles(id) ON DELETE SET NULL,
-  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-CREATE TRIGGER trg_laminas_updated_at
-  BEFORE UPDATE ON laminas FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-ALTER TABLE laminas ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Authenticated can manage laminas"
-  ON laminas FOR ALL TO authenticated USING (true) WITH CHECK (true);
-
--- tornillos
-CREATE TABLE tornillos (
-  id              UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
-  tipo            TEXT        NOT NULL CHECK (tipo IN ('madera', 'metal')),
-  longitud        NUMERIC(5,2) NOT NULL CHECK (longitud > 0),
-  cantidad        INTEGER     NOT NULL DEFAULT 0 CHECK (cantidad >= 0),
-  precio_unitario NUMERIC(12,2),
-  notas           TEXT,
-  created_by      TEXT        REFERENCES profiles(id) ON DELETE SET NULL,
-  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-CREATE TRIGGER trg_tornillos_updated_at
-  BEFORE UPDATE ON tornillos FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-ALTER TABLE tornillos ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Authenticated can manage tornillos"
-  ON tornillos FOR ALL TO authenticated USING (true) WITH CHECK (true);
-
--- duretanes
-CREATE TABLE duretanes (
-  id              UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
-  tipo            TEXT        NOT NULL,
-  cantidad        INTEGER     NOT NULL DEFAULT 0 CHECK (cantidad >= 0),
-  precio_unitario NUMERIC(12,2),
-  notas           TEXT,
-  created_by      TEXT        REFERENCES profiles(id) ON DELETE SET NULL,
-  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-CREATE TRIGGER trg_duretanes_updated_at
-  BEFORE UPDATE ON duretanes FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-ALTER TABLE duretanes ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Authenticated can manage duretanes"
-  ON duretanes FOR ALL TO authenticated USING (true) WITH CHECK (true);
-
--- herramientas
-CREATE TABLE herramientas (
+-- inventory_items (tabla unificada)
+CREATE TABLE inventory_items (
   id         UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  categoria  TEXT        NOT NULL CHECK (categoria IN (
+               'lamina','tornillo','duretane','herramienta',
+               'canoa','bajante','cumbrera','cono','otro_material')),
   nombre     TEXT        NOT NULL,
-  estado     TEXT        NOT NULL DEFAULT 'bueno' CHECK (estado IN ('bueno', 'regular', 'dañado')),
-  cantidad   INTEGER     NOT NULL DEFAULT 1 CHECK (cantidad >= 0),
+  cantidad   NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (cantidad >= 0),
+  precio     NUMERIC(12,2),
+  atributos  JSONB       NOT NULL DEFAULT '{}',
   notas      TEXT,
   created_by TEXT        REFERENCES profiles(id) ON DELETE SET NULL,
+  updated_by TEXT        REFERENCES profiles(id) ON DELETE SET NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-CREATE TRIGGER trg_herramientas_updated_at
-  BEFORE UPDATE ON herramientas FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-ALTER TABLE herramientas ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Authenticated can manage herramientas"
-  ON herramientas FOR ALL TO authenticated USING (true) WITH CHECK (true);
+CREATE TRIGGER trg_inventory_items_updated_at
+  BEFORE UPDATE ON inventory_items FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+CREATE INDEX idx_inventory_items_categoria ON inventory_items(categoria);
+ALTER TABLE inventory_items ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Authenticated can manage inventory_items"
+  ON inventory_items FOR ALL TO authenticated USING (true) WITH CHECK (true);
 
--- canoas
-CREATE TABLE canoas (
-  id               UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
-  calibre          TEXT        NOT NULL,
-  tamano_pulgadas  NUMERIC(5,2) NOT NULL CHECK (tamano_pulgadas > 0),
-  longitud         NUMERIC(6,2) NOT NULL CHECK (longitud > 0),
-  cantidad         NUMERIC(8,2) NOT NULL DEFAULT 0 CHECK (cantidad >= 0),
-  precio_por_metro NUMERIC(12,2),
-  notas            TEXT,
-  created_by       TEXT        REFERENCES profiles(id) ON DELETE SET NULL,
-  created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+-- inventory_changes (audit trail)
+CREATE TABLE inventory_changes (
+  id         UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+  item_id    UUID        NOT NULL REFERENCES inventory_items(id) ON DELETE CASCADE,
+  changed_by TEXT        REFERENCES profiles(id) ON DELETE SET NULL,
+  accion     TEXT        NOT NULL CHECK (accion IN ('crear', 'actualizar', 'eliminar')),
+  snapshot   JSONB       NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-CREATE TRIGGER trg_canoas_updated_at
-  BEFORE UPDATE ON canoas FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-ALTER TABLE canoas ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Authenticated can manage canoas"
-  ON canoas FOR ALL TO authenticated USING (true) WITH CHECK (true);
-
--- bajantes
-CREATE TABLE bajantes (
-  id               UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
-  tipo             TEXT        NOT NULL CHECK (tipo IN ('rectangular', 'circular')),
-  calibre          TEXT        NOT NULL,
-  tamano_pulgadas  NUMERIC(5,2) NOT NULL CHECK (tamano_pulgadas > 0),
-  longitud         NUMERIC(6,2) NOT NULL CHECK (longitud > 0),
-  cantidad         NUMERIC(8,2) NOT NULL DEFAULT 0 CHECK (cantidad >= 0),
-  precio_por_metro NUMERIC(12,2),
-  notas            TEXT,
-  created_by       TEXT        REFERENCES profiles(id) ON DELETE SET NULL,
-  created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-CREATE TRIGGER trg_bajantes_updated_at
-  BEFORE UPDATE ON bajantes FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-ALTER TABLE bajantes ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Authenticated can manage bajantes"
-  ON bajantes FOR ALL TO authenticated USING (true) WITH CHECK (true);
-
--- cumbreras
-CREATE TABLE cumbreras (
-  id               UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
-  calibre          TEXT        NOT NULL,
-  tamano_pulgadas  NUMERIC(5,2) NOT NULL CHECK (tamano_pulgadas > 0),
-  longitud         NUMERIC(6,2) NOT NULL CHECK (longitud > 0),
-  cantidad         NUMERIC(8,2) NOT NULL DEFAULT 0 CHECK (cantidad >= 0),
-  precio_por_metro NUMERIC(12,2),
-  notas            TEXT,
-  created_by       TEXT        REFERENCES profiles(id) ON DELETE SET NULL,
-  created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-CREATE TRIGGER trg_cumbreras_updated_at
-  BEFORE UPDATE ON cumbreras FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-ALTER TABLE cumbreras ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Authenticated can manage cumbreras"
-  ON cumbreras FOR ALL TO authenticated USING (true) WITH CHECK (true);
-
--- conos
-CREATE TABLE conos (
-  id               UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
-  longitud         NUMERIC(6,2) NOT NULL CHECK (longitud > 0),
-  cantidad         NUMERIC(8,2) NOT NULL DEFAULT 0 CHECK (cantidad >= 0),
-  precio_por_metro NUMERIC(12,2),
-  notas            TEXT,
-  created_by       TEXT        REFERENCES profiles(id) ON DELETE SET NULL,
-  created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-CREATE TRIGGER trg_conos_updated_at
-  BEFORE UPDATE ON conos FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-ALTER TABLE conos ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Authenticated can manage conos"
-  ON conos FOR ALL TO authenticated USING (true) WITH CHECK (true);
-
--- otros_materiales
-CREATE TABLE otros_materiales (
-  id               UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
-  descripcion      TEXT        NOT NULL,
-  calibre          TEXT,
-  tamano_pulgadas  NUMERIC(5,2),
-  longitud         NUMERIC(6,2),
-  cantidad         NUMERIC(8,2) NOT NULL DEFAULT 0 CHECK (cantidad >= 0),
-  precio_por_metro NUMERIC(12,2),
-  notas            TEXT,
-  created_by       TEXT        REFERENCES profiles(id) ON DELETE SET NULL,
-  created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-CREATE TRIGGER trg_otros_materiales_updated_at
-  BEFORE UPDATE ON otros_materiales FOR EACH ROW EXECUTE FUNCTION set_updated_at();
-ALTER TABLE otros_materiales ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Authenticated can manage otros_materiales"
-  ON otros_materiales FOR ALL TO authenticated USING (true) WITH CHECK (true);
+CREATE INDEX idx_inventory_changes_item_id ON inventory_changes(item_id);
+ALTER TABLE inventory_changes ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Authenticated can manage inventory_changes"
+  ON inventory_changes FOR ALL TO authenticated USING (true) WITH CHECK (true);
 
 -- clientes
 CREATE TABLE clientes (
@@ -310,7 +174,7 @@ CREATE TABLE venta_items (
                                   'canoa', 'bajante', 'cumbrera', 'cono', 'otro_material',
                                   'soldadura', 'remodelacion', 'servicio'
                                 )),
-  item_id         UUID,
+  item_id         UUID          REFERENCES inventory_items(id) ON DELETE SET NULL,
   descripcion     TEXT          NOT NULL,
   cantidad        NUMERIC(10,2) NOT NULL CHECK (cantidad > 0),
   precio_unitario NUMERIC(12,2) NOT NULL CHECK (precio_unitario >= 0),
@@ -512,38 +376,13 @@ BEGIN
             v_item->>'descripcion', v_cantidad,
             (v_item->>'precio_unitario')::NUMERIC);
 
-    IF v_item_type = 'lamina' AND v_item_id IS NOT NULL THEN
-      UPDATE public.laminas SET cantidad = cantidad - v_cantidad::INTEGER
-        WHERE id = v_item_id AND cantidad >= v_cantidad::INTEGER;
-      IF NOT FOUND THEN RAISE EXCEPTION 'Stock insuficiente para lámina ID: %', v_item_id; END IF;
-    ELSIF v_item_type = 'tornillo' AND v_item_id IS NOT NULL THEN
-      UPDATE public.tornillos SET cantidad = cantidad - v_cantidad::INTEGER
-        WHERE id = v_item_id AND cantidad >= v_cantidad::INTEGER;
-      IF NOT FOUND THEN RAISE EXCEPTION 'Stock insuficiente para tornillo ID: %', v_item_id; END IF;
-    ELSIF v_item_type = 'duretane' AND v_item_id IS NOT NULL THEN
-      UPDATE public.duretanes SET cantidad = cantidad - v_cantidad::INTEGER
-        WHERE id = v_item_id AND cantidad >= v_cantidad::INTEGER;
-      IF NOT FOUND THEN RAISE EXCEPTION 'Stock insuficiente para duretane ID: %', v_item_id; END IF;
-    ELSIF v_item_type = 'canoa' AND v_item_id IS NOT NULL THEN
-      UPDATE public.canoas SET cantidad = cantidad - v_cantidad
-        WHERE id = v_item_id AND cantidad >= v_cantidad;
-      IF NOT FOUND THEN RAISE EXCEPTION 'Stock insuficiente para canoa ID: %', v_item_id; END IF;
-    ELSIF v_item_type = 'bajante' AND v_item_id IS NOT NULL THEN
-      UPDATE public.bajantes SET cantidad = cantidad - v_cantidad
-        WHERE id = v_item_id AND cantidad >= v_cantidad;
-      IF NOT FOUND THEN RAISE EXCEPTION 'Stock insuficiente para bajante ID: %', v_item_id; END IF;
-    ELSIF v_item_type = 'cumbrera' AND v_item_id IS NOT NULL THEN
-      UPDATE public.cumbreras SET cantidad = cantidad - v_cantidad
-        WHERE id = v_item_id AND cantidad >= v_cantidad;
-      IF NOT FOUND THEN RAISE EXCEPTION 'Stock insuficiente para cumbrera ID: %', v_item_id; END IF;
-    ELSIF v_item_type = 'cono' AND v_item_id IS NOT NULL THEN
-      UPDATE public.conos SET cantidad = cantidad - v_cantidad
-        WHERE id = v_item_id AND cantidad >= v_cantidad;
-      IF NOT FOUND THEN RAISE EXCEPTION 'Stock insuficiente para cono ID: %', v_item_id; END IF;
-    ELSIF v_item_type = 'otro_material' AND v_item_id IS NOT NULL THEN
-      UPDATE public.otros_materiales SET cantidad = cantidad - v_cantidad
-        WHERE id = v_item_id AND cantidad >= v_cantidad;
-      IF NOT FOUND THEN RAISE EXCEPTION 'Stock insuficiente para material ID: %', v_item_id; END IF;
+    IF v_item_id IS NOT NULL AND v_item_type NOT IN ('soldadura', 'remodelacion', 'servicio') THEN
+      UPDATE public.inventory_items
+        SET cantidad = cantidad - v_cantidad
+        WHERE id = v_item_id AND categoria = v_item_type AND cantidad >= v_cantidad;
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'Stock insuficiente para % ID: %', v_item_type, v_item_id;
+      END IF;
     END IF;
   END LOOP;
 
@@ -564,7 +403,6 @@ CREATE OR REPLACE FUNCTION public.void_sale(
 DECLARE
   v_venta public.ventas%ROWTYPE;
   v_item  public.venta_items%ROWTYPE;
-  v_table TEXT;
 BEGIN
   SELECT * INTO v_venta FROM public.ventas WHERE id = p_venta_id FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Venta no encontrada'; END IF;
@@ -580,20 +418,11 @@ BEGIN
   WHERE venta_id = p_venta_id AND tipo = 'ingreso';
 
   FOR v_item IN SELECT * FROM public.venta_items WHERE venta_id = p_venta_id LOOP
-    CASE v_item.item_type
-      WHEN 'lamina'        THEN v_table := 'laminas';
-      WHEN 'tornillo'      THEN v_table := 'tornillos';
-      WHEN 'duretane'      THEN v_table := 'duretanes';
-      WHEN 'canoa'         THEN v_table := 'canoas';
-      WHEN 'bajante'       THEN v_table := 'bajantes';
-      WHEN 'cumbrera'      THEN v_table := 'cumbreras';
-      WHEN 'cono'          THEN v_table := 'conos';
-      WHEN 'otro_material' THEN v_table := 'otros_materiales';
-      ELSE v_table := NULL;
-    END CASE;
-    IF v_table IS NOT NULL AND v_item.item_id IS NOT NULL THEN
-      EXECUTE format('UPDATE public.%I SET cantidad = cantidad + $1 WHERE id = $2',
-                     v_table) USING v_item.cantidad, v_item.item_id;
+    IF v_item.item_id IS NOT NULL AND
+       v_item.item_type NOT IN ('soldadura', 'remodelacion', 'servicio') THEN
+      UPDATE public.inventory_items
+        SET cantidad = cantidad + v_item.cantidad
+        WHERE id = v_item.item_id;
     END IF;
   END LOOP;
 
