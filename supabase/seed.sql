@@ -2,6 +2,13 @@
 -- SEED DATA — Control Industrial (local dev)
 -- ============================================================
 
+-- ── Profiles (Clerk user IDs) ─────────────────────────────────
+-- These must exist before any table that has created_by/updated_by → profiles(id)
+INSERT INTO profiles (id, full_name, role) VALUES
+  ('user_3DGXZYSCsj1k461EfLlZNFoU7D2', 'Brayan Valerio', 'admin'),
+  ('user_3DHxcwzIiHxrS65nHufUpVwolGu',  'Brayan Valerio (prod)', 'admin')
+ON CONFLICT (id) DO NOTHING;
+
 -- ── Personal ─────────────────────────────────────────────────
 INSERT INTO personal (id, nombre, puesto, salario, pais, moneda, activo) VALUES
   ('a1b2c3d4-0001-0001-0001-000000000001', 'Carlos Méndez',    'Instalador',        350000, 'CR', 'CRC', true),
