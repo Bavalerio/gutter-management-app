@@ -16,12 +16,12 @@ type NavKey = "inicio" | "inventario" | "ventas" | "finanzas" | "personal" | "co
 type NavItem = { href: string; key: NavKey; icon: React.ElementType; adminOnly?: boolean };
 
 const nav: NavItem[] = [
-  { href: "/dashboard",  key: "inicio",     icon: LayoutDashboard },
+  { href: "/dashboard",  key: "inicio",     icon: LayoutDashboard, adminOnly: true },
   { href: "/inventario", key: "inventario", icon: Package },
   { href: "/ventas",     key: "ventas",     icon: ShoppingCart },
   { href: "/clientes",   key: "clientes",   icon: Contact },
   { href: "/finanzas",   key: "finanzas",   icon: TrendingUp, adminOnly: true },
-  { href: "/personal",   key: "personal",   icon: Users },
+  { href: "/personal",   key: "personal",   icon: Users, adminOnly: true },
   { href: "/contratos",  key: "contratos",  icon: FileText },
 ];
 
@@ -40,10 +40,14 @@ export function Sidebar({ role }: { role: UserRole }) {
   return (
     <aside className="hidden md:flex flex-col w-56 bg-white border-r border-gray-200 min-h-screen">
       <div className="px-4 py-4 border-b border-gray-100 flex items-center justify-between">
-        <div>
-          <span className="text-base font-bold text-gray-900">{t("app-name")}</span>
-          <p className="text-xs text-gray-400 mt-0.5">{t("app-paragraph")}</p>
-        </div>
+        <Image
+          src="/dsvalerio-logo-01.svg"
+          alt="DS Valerio"
+          width={220}
+          height={140}
+          className="h-10 w-auto object-contain"
+          priority
+        />
         <LanguageSwitcher />
       </div>
 
@@ -52,6 +56,7 @@ export function Sidebar({ role }: { role: UserRole }) {
           <Link
             key={href}
             href={href}
+            prefetch={false}
             className={cn(
               "flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors",
               pathname === href || pathname.startsWith(href + "/")
@@ -66,7 +71,7 @@ export function Sidebar({ role }: { role: UserRole }) {
       </nav>
 
       <div className="px-2 py-4 border-t border-gray-100">
-        <Link href="/configuracion" className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50">
+        <Link href="/configuracion" prefetch={false} className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50">
           <Settings size={18} /> {t("configuracion")}
         </Link>
         <button

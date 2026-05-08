@@ -26,7 +26,7 @@ function makeRequest(method: string, body: unknown): NextRequest {
 }
 
 const adminUser = { id: "u1", role: "admin" as const };
-const operarioUser = { id: "u2", role: "operario" as const };
+const memberUser = { id: "u2", role: "member" as const };
 
 describe("POST /api/personal", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -37,8 +37,8 @@ describe("POST /api/personal", () => {
     expect(res.status).toBe(401);
   });
 
-  it("returns 403 when user is operario", async () => {
-    mockRequireAuth.mockResolvedValue(operarioUser);
+  it("returns 403 when user is member", async () => {
+    mockRequireAuth.mockResolvedValue(memberUser);
     const res = await POST(makeRequest("POST", { nombre: "Juan", puesto: "Obrero", salario: 400000 }));
     expect(res.status).toBe(403);
   });
@@ -63,8 +63,8 @@ describe("PUT /api/personal", () => {
     expect(res.status).toBe(401);
   });
 
-  it("returns 403 when user is operario", async () => {
-    mockRequireAuth.mockResolvedValue(operarioUser);
+  it("returns 403 when user is member", async () => {
+    mockRequireAuth.mockResolvedValue(memberUser);
     const res = await PUT(makeRequest("PUT", { id: "e1", data: { nombre: "Pedro" } }));
     expect(res.status).toBe(403);
   });
@@ -87,8 +87,8 @@ describe("DELETE /api/personal", () => {
     expect(res.status).toBe(401);
   });
 
-  it("returns 403 when user is operario", async () => {
-    mockRequireAuth.mockResolvedValue(operarioUser);
+  it("returns 403 when user is member", async () => {
+    mockRequireAuth.mockResolvedValue(memberUser);
     const res = await DELETE(makeRequest("DELETE", { id: "e1" }));
     expect(res.status).toBe(403);
   });

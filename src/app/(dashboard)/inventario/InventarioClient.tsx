@@ -3,43 +3,52 @@
 import { useState, useCallback, useMemo } from "react";
 import { Plus, Pencil, Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
+import useSWR from "swr";
 import { cn, estadoColor } from "@/lib/utils";
 import { LowStockBadge } from "@/components/inventory/LowStockBadge";
 import { DeleteButton } from "@/components/inventory/DeleteButton";
 import { ItemFormModal } from "@/components/inventory/ItemFormModal";
-import type {
-  Lamina, Tornillo, Duretane, Herramienta,
-  Canoa, Bajante, Cumbrera, Cono, OtroMaterial,
-  InventoryItemType,
-} from "@/modules/inventory";
-import { useRouter } from "next/navigation";
+import type { InventoryItem, InventoryItemType } from "@/modules/inventory";
+
+interface InventarioData {
+  items: InventoryItem[];
+}
 
 const TAB_KEYS: InventoryItemType[] = [
   "lamina", "canoa", "bajante", "cumbrera", "cono",
   "tornillo", "duretane", "herramienta", "otro_material",
 ];
 
-interface Props {
-  initialLaminas: Lamina[];
-  initialTornillos: Tornillo[];
-  initialDuretanes: Duretane[];
-  initialHerramientas: Herramienta[];
-  initialCanoas: Canoa[];
-  initialBajantes: Bajante[];
-  initialCumbreras: Cumbrera[];
-  initialConos: Cono[];
-  initialOtros: OtroMaterial[];
+const fetcher = (url: string) => fetch(url).then(r => r.json());
+
+// Flatten an InventoryItem back to the flat shape that ItemFormModal expects
+function flattenForForm(item: InventoryItem): Record<string, unknown> {
+  const base = { id: item.id, cantidad: item.cantidad, notas: item.notas, ...item.atributos };
+  switch (item.categoria) {
+    case "lamina":
+    case "tornillo":
+    case "duretane":
+      return { ...base, precio_unitario: item.precio };
+    case "herramienta":
+      return { ...base, nombre: item.nombre };
+    case "otro_material":
+      return { ...base, descripcion: item.nombre, precio_por_metro: item.precio };
+    default:
+      return { ...base, precio_por_metro: item.precio };
+  }
 }
 
-export function InventarioClient({
-  initialLaminas, initialTornillos, initialDuretanes, initialHerramientas,
-  initialCanoas, initialBajantes, initialCumbreras, initialConos, initialOtros,
-}: Props) {
+export function InventarioClient() {
   const tInv = useTranslations("inventario");
-  const router = useRouter();
   const [tab, setTab] = useState<InventoryItemType>("lamina");
   const [modal, setModal] = useState<{ open: boolean; data?: Record<string, unknown> }>({ open: false });
   const [q, setQ] = useState("");
+
+  const { data, mutate, isLoading } = useSWR<InventarioData>("/api/inventario", fetcher, {
+    dedupingInterval: 30 * 1000,
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false,
+  });
 
   const tabLabels: Record<InventoryItemType, string> = {
     lamina: tInv("laminas"), canoa: tInv("canoas"), bajante: tInv("bajantes"),
@@ -47,31 +56,31 @@ export function InventarioClient({
     duretane: tInv("duretanes"), herramienta: tInv("herramientas"), otro_material: tInv("otros"),
   };
 
-  const refresh = useCallback(() => { router.refresh(); setModal({ open: false }); }, [router]);
-  const openEdit = (d: Record<string, unknown>) => setModal({ open: true, data: d });
+  const refresh = useCallback(() => { void mutate(); setModal({ open: false }); }, [mutate]);
+  const openEdit = (item: InventoryItem) => setModal({ open: true, data: flattenForForm(item) });
   const openAdd = () => setModal({ open: true });
 
-  function filterItems<T>(items: T[]): T[] {
-    if (!q.trim()) return items;
+  const allItems = data?.items ?? [];
+
+  const byTab = useMemo(() => {
+    const forTab = allItems.filter(i => i.categoria === tab);
+    if (!q.trim()) return forTab;
     const lower = q.toLowerCase();
-    return items.filter(item =>
-      Object.values(item as object).some(v => String(v ?? "").toLowerCase().includes(lower))
+    return forTab.filter(i =>
+      i.nombre.toLowerCase().includes(lower) ||
+      JSON.stringify(i.atributos).toLowerCase().includes(lower)
+    );
+  }, [allItems, tab, q]);
+
+  if (isLoading) {
+    return (
+      <div className="space-y-4 animate-pulse">
+        <div className="card p-3 h-12 bg-gray-100" />
+        <div className="card p-3 h-10 bg-gray-100" />
+        <div className="card p-4 h-48 bg-gray-100" />
+      </div>
     );
   }
-
-  const filtered = useMemo(() => ({
-    laminas:      filterItems(initialLaminas),
-    tornillos:    filterItems(initialTornillos),
-    duretanes:    filterItems(initialDuretanes),
-    herramientas: filterItems(initialHerramientas),
-    canoas:       filterItems(initialCanoas),
-    bajantes:     filterItems(initialBajantes),
-    cumbreras:    filterItems(initialCumbreras),
-    conos:        filterItems(initialConos),
-    otros:        filterItems(initialOtros),
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [q, initialLaminas, initialTornillos, initialDuretanes, initialHerramientas,
-       initialCanoas, initialBajantes, initialCumbreras, initialConos, initialOtros]);
 
   return (
     <div>
@@ -118,15 +127,13 @@ export function InventarioClient({
         </button>
       </div>
 
-      {tab === "lamina"        && <LaminasTable        data={filtered.laminas}      onEdit={openEdit} onDeleted={refresh} />}
-      {tab === "canoa"         && <CanoasTable         data={filtered.canoas}       onEdit={openEdit} onDeleted={refresh} />}
-      {tab === "bajante"       && <BajantesTable       data={filtered.bajantes}     onEdit={openEdit} onDeleted={refresh} />}
-      {tab === "cumbrera"      && <CumbrerasTable      data={filtered.cumbreras}    onEdit={openEdit} onDeleted={refresh} />}
-      {tab === "cono"          && <ConosTable          data={filtered.conos}        onEdit={openEdit} onDeleted={refresh} />}
-      {tab === "tornillo"      && <TornillosTable      data={filtered.tornillos}    onEdit={openEdit} onDeleted={refresh} />}
-      {tab === "duretane"      && <DuretanesTable      data={filtered.duretanes}    onEdit={openEdit} onDeleted={refresh} />}
-      {tab === "herramienta"   && <HerramientasTable   data={filtered.herramientas} onEdit={openEdit} onDeleted={refresh} />}
-      {tab === "otro_material" && <OtrosTable          data={filtered.otros}        onEdit={openEdit} onDeleted={refresh} />}
+      <InventoryTable
+        tab={tab}
+        items={byTab}
+        tInv={tInv}
+        onEdit={openEdit}
+        onDeleted={refresh}
+      />
 
       {modal.open && (
         <ItemFormModal
@@ -164,191 +171,147 @@ function EmptyState({ label }: { label: string }) {
   return <div className="card p-12 text-center text-gray-400 text-sm">{tInv("sinItems", { tipo: label })}</div>;
 }
 
-function Actions({ type, id, name, onEdit, onDeleted, data }: {
-  type: InventoryItemType; id: string; name: string;
-  onEdit: (d: Record<string, unknown>) => void;
+function RowActions({ item, onEdit, onDeleted }: {
+  item: InventoryItem;
+  onEdit: (i: InventoryItem) => void;
   onDeleted: () => void;
-  data: Record<string, unknown>;
 }) {
   return (
     <div className="flex items-center gap-1">
-      <button onClick={() => onEdit(data)} className="p-1.5 text-gray-400 hover:text-primary-600 rounded"><Pencil size={15} /></button>
-      <DeleteButton type={type} id={id} name={name} onDeleted={onDeleted} />
+      <button onClick={() => onEdit(item)} className="p-1.5 text-gray-400 hover:text-primary-600 rounded">
+        <Pencil size={15} />
+      </button>
+      <DeleteButton type={item.categoria} id={item.id} name={item.nombre} onDeleted={onDeleted} />
     </div>
   );
 }
 
-// ── Tables ────────────────────────────────────────────────────────────────────
+// ── Single generic table dispatched by tab ────────────────────────────────────
 
-function LaminasTable({ data, onEdit, onDeleted }: { data: Lamina[]; onEdit: (d: Record<string, unknown>) => void; onDeleted: () => void }) {
-  const t = useTranslations("inventario");
-  if (!data.length) return <EmptyState label={t("laminas")} />;
-  return (
+function InventoryTable({
+  tab, items, tInv, onEdit, onDeleted,
+}: {
+  tab: InventoryItemType;
+  items: InventoryItem[];
+  tInv: ReturnType<typeof useTranslations>;
+  onEdit: (i: InventoryItem) => void;
+  onDeleted: () => void;
+}) {
+  const a = (item: InventoryItem, key: string) => item.atributos[key];
+
+  if (!items.length) return <EmptyState label={tInv(tab === "otro_material" ? "otros" : (tab + "s") as Parameters<typeof tInv>[0])} />;
+
+  if (tab === "lamina") return (
     <TableWrapper>
-      <thead><tr><Th>{t("calibre")}</Th><Th>{t("ancho")}</Th><Th>{t("largo")}</Th><Th>{t("cantidad")}</Th><Th>{t("precio")}</Th><Th></Th></tr></thead>
-      <tbody>{data.map(l => (
-        <tr key={l.id} className="hover:bg-gray-50">
-          <Td className="font-medium">{l.tipo_calibre}</Td>
-          <Td>{l.ancho} cm</Td>
-          <Td>{l.largo} m</Td>
-          <Td><div className="flex items-center gap-2">{l.cantidad}<LowStockBadge cantidad={l.cantidad} threshold={10} /></div></Td>
-          <Td>{l.precio_unitario ? `₡ ${l.precio_unitario.toLocaleString()}` : "—"}</Td>
-          <Td><Actions type="lamina" id={l.id} name={l.tipo_calibre} onEdit={onEdit} onDeleted={onDeleted} data={l as unknown as Record<string, unknown>} /></Td>
+      <thead><tr><Th>{tInv("calibre")}</Th><Th>{tInv("ancho")}</Th><Th>{tInv("largo")}</Th><Th>{tInv("cantidad")}</Th><Th>{tInv("precio")}</Th><Th /></tr></thead>
+      <tbody>{items.map(i => (
+        <tr key={i.id} className="hover:bg-gray-50">
+          <Td className="font-medium">{String(a(i, "tipo_calibre"))}</Td>
+          <Td>{String(a(i, "ancho"))} cm</Td>
+          <Td>{String(a(i, "largo"))} m</Td>
+          <Td><div className="flex items-center gap-2">{i.cantidad}<LowStockBadge cantidad={i.cantidad} threshold={10} /></div></Td>
+          <Td>{i.precio ? `₡ ${Number(i.precio).toLocaleString()}` : "—"}</Td>
+          <Td><RowActions item={i} onEdit={onEdit} onDeleted={onDeleted} /></Td>
         </tr>
       ))}</tbody>
     </TableWrapper>
   );
-}
 
-function CanoasTable({ data, onEdit, onDeleted }: { data: Canoa[]; onEdit: (d: Record<string, unknown>) => void; onDeleted: () => void }) {
-  const t = useTranslations("inventario");
-  if (!data.length) return <EmptyState label={t("canoas")} />;
-  return (
+  if (tab === "tornillo") return (
     <TableWrapper>
-      <thead><tr><Th>{t("calibre")}</Th><Th>{t("tamano")}</Th><Th>{t("longitud")}</Th><Th>{t("cantidadMetros")}</Th><Th>{t("precioPorMetro")}</Th><Th></Th></tr></thead>
-      <tbody>{data.map(c => (
-        <tr key={c.id} className="hover:bg-gray-50">
-          <Td className="font-medium">{c.calibre}</Td>
-          <Td>{c.tamano_pulgadas}&quot;</Td>
-          <Td>{c.longitud} m</Td>
-          <Td><div className="flex items-center gap-2">{c.cantidad}<LowStockBadge cantidad={c.cantidad} threshold={5} /></div></Td>
-          <Td>{c.precio_por_metro ? `₡ ${c.precio_por_metro.toLocaleString()}` : "—"}</Td>
-          <Td><Actions type="canoa" id={c.id} name={`Canoa ${c.calibre} ${c.tamano_pulgadas}"`} onEdit={onEdit} onDeleted={onDeleted} data={c as unknown as Record<string, unknown>} /></Td>
+      <thead><tr><Th>{tInv("tipo")}</Th><Th>{tInv("longitud")}</Th><Th>{tInv("cantidad")}</Th><Th>{tInv("precio")}</Th><Th /></tr></thead>
+      <tbody>{items.map(i => (
+        <tr key={i.id} className="hover:bg-gray-50">
+          <Td className="capitalize font-medium">{String(a(i, "tipo"))}</Td>
+          <Td>{String(a(i, "longitud"))}&quot;</Td>
+          <Td><div className="flex items-center gap-2">{i.cantidad}<LowStockBadge cantidad={i.cantidad} threshold={50} /></div></Td>
+          <Td>{i.precio ? `₡ ${Number(i.precio).toLocaleString()}` : "—"}</Td>
+          <Td><RowActions item={i} onEdit={onEdit} onDeleted={onDeleted} /></Td>
         </tr>
       ))}</tbody>
     </TableWrapper>
   );
-}
 
-function BajantesTable({ data, onEdit, onDeleted }: { data: Bajante[]; onEdit: (d: Record<string, unknown>) => void; onDeleted: () => void }) {
-  const t = useTranslations("inventario");
-  if (!data.length) return <EmptyState label={t("bajantes")} />;
-  return (
+  if (tab === "duretane") return (
     <TableWrapper>
-      <thead><tr><Th>{t("tipo")}</Th><Th>{t("calibre")}</Th><Th>{t("tamano")}</Th><Th>{t("longitud")}</Th><Th>{t("cantidadMetros")}</Th><Th>{t("precioPorMetro")}</Th><Th></Th></tr></thead>
-      <tbody>{data.map(b => (
-        <tr key={b.id} className="hover:bg-gray-50">
-          <Td><span className="badge-success capitalize">{b.tipo}</span></Td>
-          <Td className="font-medium">{b.calibre}</Td>
-          <Td>{b.tamano_pulgadas}&quot;</Td>
-          <Td>{b.longitud} m</Td>
-          <Td><div className="flex items-center gap-2">{b.cantidad}<LowStockBadge cantidad={b.cantidad} threshold={5} /></div></Td>
-          <Td>{b.precio_por_metro ? `₡ ${b.precio_por_metro.toLocaleString()}` : "—"}</Td>
-          <Td><Actions type="bajante" id={b.id} name={`Bajante ${b.tipo} ${b.tamano_pulgadas}"`} onEdit={onEdit} onDeleted={onDeleted} data={b as unknown as Record<string, unknown>} /></Td>
+      <thead><tr><Th>{tInv("tipo")}</Th><Th>{tInv("cantidad")}</Th><Th>{tInv("precio")}</Th><Th /></tr></thead>
+      <tbody>{items.map(i => (
+        <tr key={i.id} className="hover:bg-gray-50">
+          <Td className="font-medium">{String(a(i, "tipo"))}</Td>
+          <Td><div className="flex items-center gap-2">{i.cantidad}<LowStockBadge cantidad={i.cantidad} threshold={2} /></div></Td>
+          <Td>{i.precio ? `₡ ${Number(i.precio).toLocaleString()}` : "—"}</Td>
+          <Td><RowActions item={i} onEdit={onEdit} onDeleted={onDeleted} /></Td>
         </tr>
       ))}</tbody>
     </TableWrapper>
   );
-}
 
-function CumbrerasTable({ data, onEdit, onDeleted }: { data: Cumbrera[]; onEdit: (d: Record<string, unknown>) => void; onDeleted: () => void }) {
-  const t = useTranslations("inventario");
-  if (!data.length) return <EmptyState label={t("cumbreras")} />;
-  return (
+  if (tab === "herramienta") return (
     <TableWrapper>
-      <thead><tr><Th>{t("calibre")}</Th><Th>{t("tamano")}</Th><Th>{t("longitud")}</Th><Th>{t("cantidadMetros")}</Th><Th>{t("precioPorMetro")}</Th><Th></Th></tr></thead>
-      <tbody>{data.map(c => (
-        <tr key={c.id} className="hover:bg-gray-50">
-          <Td className="font-medium">{c.calibre}</Td>
-          <Td>{c.tamano_pulgadas}&quot;</Td>
-          <Td>{c.longitud} m</Td>
-          <Td><div className="flex items-center gap-2">{c.cantidad}<LowStockBadge cantidad={c.cantidad} threshold={5} /></div></Td>
-          <Td>{c.precio_por_metro ? `₡ ${c.precio_por_metro.toLocaleString()}` : "—"}</Td>
-          <Td><Actions type="cumbrera" id={c.id} name={`Cumbrera ${c.calibre} ${c.tamano_pulgadas}"`} onEdit={onEdit} onDeleted={onDeleted} data={c as unknown as Record<string, unknown>} /></Td>
+      <thead><tr><Th>{tInv("nombre")}</Th><Th>{tInv("estado")}</Th><Th>{tInv("cantidad")}</Th><Th /></tr></thead>
+      <tbody>{items.map(i => (
+        <tr key={i.id} className="hover:bg-gray-50">
+          <Td className="font-medium">{i.nombre}</Td>
+          <Td><span className={estadoColor(String(a(i, "estado"))) + " inline-flex capitalize"}>{String(a(i, "estado"))}</span></Td>
+          <Td>{i.cantidad}</Td>
+          <Td><RowActions item={i} onEdit={onEdit} onDeleted={onDeleted} /></Td>
         </tr>
       ))}</tbody>
     </TableWrapper>
   );
-}
 
-function ConosTable({ data, onEdit, onDeleted }: { data: Cono[]; onEdit: (d: Record<string, unknown>) => void; onDeleted: () => void }) {
-  const t = useTranslations("inventario");
-  if (!data.length) return <EmptyState label={t("conos")} />;
-  return (
+  if (tab === "cono") return (
     <TableWrapper>
-      <thead><tr><Th>{t("longitud")}</Th><Th>{t("cantidad")}</Th><Th>{t("precioPorMetro")}</Th><Th></Th></tr></thead>
-      <tbody>{data.map(c => (
-        <tr key={c.id} className="hover:bg-gray-50">
-          <Td className="font-medium">{c.longitud} m</Td>
-          <Td><div className="flex items-center gap-2">{c.cantidad}<LowStockBadge cantidad={c.cantidad} threshold={5} /></div></Td>
-          <Td>{c.precio_por_metro ? `₡ ${c.precio_por_metro.toLocaleString()}` : "—"}</Td>
-          <Td><Actions type="cono" id={c.id} name={`Cono ${c.longitud}m`} onEdit={onEdit} onDeleted={onDeleted} data={c as unknown as Record<string, unknown>} /></Td>
+      <thead><tr><Th>{tInv("longitud")}</Th><Th>{tInv("cantidad")}</Th><Th>{tInv("precioPorMetro")}</Th><Th /></tr></thead>
+      <tbody>{items.map(i => (
+        <tr key={i.id} className="hover:bg-gray-50">
+          <Td className="font-medium">{String(a(i, "longitud"))} m</Td>
+          <Td><div className="flex items-center gap-2">{i.cantidad}<LowStockBadge cantidad={i.cantidad} threshold={5} /></div></Td>
+          <Td>{i.precio ? `₡ ${Number(i.precio).toLocaleString()}` : "—"}</Td>
+          <Td><RowActions item={i} onEdit={onEdit} onDeleted={onDeleted} /></Td>
         </tr>
       ))}</tbody>
     </TableWrapper>
   );
-}
 
-function TornillosTable({ data, onEdit, onDeleted }: { data: Tornillo[]; onEdit: (d: Record<string, unknown>) => void; onDeleted: () => void }) {
-  const t = useTranslations("inventario");
-  if (!data.length) return <EmptyState label={t("tornillos")} />;
-  return (
+  if (tab === "otro_material") return (
     <TableWrapper>
-      <thead><tr><Th>{t("tipo")}</Th><Th>{t("longitud")}</Th><Th>{t("cantidad")}</Th><Th>{t("precio")}</Th><Th></Th></tr></thead>
-      <tbody>{data.map(tornillo => (
-        <tr key={tornillo.id} className="hover:bg-gray-50">
-          <Td className="capitalize font-medium">{tornillo.tipo}</Td>
-          <Td>{tornillo.longitud}&quot;</Td>
-          <Td><div className="flex items-center gap-2">{tornillo.cantidad}<LowStockBadge cantidad={tornillo.cantidad} threshold={50} /></div></Td>
-          <Td>{tornillo.precio_unitario ? `₡ ${tornillo.precio_unitario.toLocaleString()}` : "—"}</Td>
-          <Td><Actions type="tornillo" id={tornillo.id} name={`Tornillo ${tornillo.tipo}`} onEdit={onEdit} onDeleted={onDeleted} data={tornillo as unknown as Record<string, unknown>} /></Td>
+      <thead><tr><Th>{tInv("descripcionLabel")}</Th><Th>{tInv("calibre")}</Th><Th>{tInv("tamano")}</Th><Th>{tInv("longitud")}</Th><Th>{tInv("cantidad")}</Th><Th>{tInv("precioPorMetro")}</Th><Th /></tr></thead>
+      <tbody>{items.map(i => (
+        <tr key={i.id} className="hover:bg-gray-50">
+          <Td className="font-medium">{i.nombre}</Td>
+          <Td>{i.atributos.calibre ? String(i.atributos.calibre) : "—"}</Td>
+          <Td>{i.atributos.tamano_pulgadas ? `${i.atributos.tamano_pulgadas}"` : "—"}</Td>
+          <Td>{i.atributos.longitud ? `${i.atributos.longitud} m` : "—"}</Td>
+          <Td><div className="flex items-center gap-2">{i.cantidad}<LowStockBadge cantidad={i.cantidad} threshold={3} /></div></Td>
+          <Td>{i.precio ? `₡ ${Number(i.precio).toLocaleString()}` : "—"}</Td>
+          <Td><RowActions item={i} onEdit={onEdit} onDeleted={onDeleted} /></Td>
         </tr>
       ))}</tbody>
     </TableWrapper>
   );
-}
 
-function DuretanesTable({ data, onEdit, onDeleted }: { data: Duretane[]; onEdit: (d: Record<string, unknown>) => void; onDeleted: () => void }) {
-  const t = useTranslations("inventario");
-  if (!data.length) return <EmptyState label={t("duretanes")} />;
+  // canoa, bajante, cumbrera — all share the same por-metro columns
+  const threshold = 5;
+  const showTipo = tab === "bajante";
   return (
     <TableWrapper>
-      <thead><tr><Th>{t("tipo")}</Th><Th>{t("cantidad")}</Th><Th>{t("precio")}</Th><Th></Th></tr></thead>
-      <tbody>{data.map(d => (
-        <tr key={d.id} className="hover:bg-gray-50">
-          <Td className="font-medium">{d.tipo}</Td>
-          <Td><div className="flex items-center gap-2">{d.cantidad}<LowStockBadge cantidad={d.cantidad} threshold={2} /></div></Td>
-          <Td>{d.precio_unitario ? `₡ ${d.precio_unitario.toLocaleString()}` : "—"}</Td>
-          <Td><Actions type="duretane" id={d.id} name={d.tipo} onEdit={onEdit} onDeleted={onDeleted} data={d as unknown as Record<string, unknown>} /></Td>
+      <thead>
+        <tr>
+          {showTipo && <Th>{tInv("tipo")}</Th>}
+          <Th>{tInv("calibre")}</Th><Th>{tInv("tamano")}</Th><Th>{tInv("longitud")}</Th>
+          <Th>{tInv("cantidadMetros")}</Th><Th>{tInv("precioPorMetro")}</Th><Th />
         </tr>
-      ))}</tbody>
-    </TableWrapper>
-  );
-}
-
-function HerramientasTable({ data, onEdit, onDeleted }: { data: Herramienta[]; onEdit: (d: Record<string, unknown>) => void; onDeleted: () => void }) {
-  const t = useTranslations("inventario");
-  if (!data.length) return <EmptyState label={t("herramientas")} />;
-  return (
-    <TableWrapper>
-      <thead><tr><Th>{t("nombre")}</Th><Th>{t("estado")}</Th><Th>{t("cantidad")}</Th><Th></Th></tr></thead>
-      <tbody>{data.map(h => (
-        <tr key={h.id} className="hover:bg-gray-50">
-          <Td className="font-medium">{h.nombre}</Td>
-          <Td><span className={estadoColor(h.estado) + " inline-flex capitalize"}>{h.estado}</span></Td>
-          <Td>{h.cantidad}</Td>
-          <Td><Actions type="herramienta" id={h.id} name={h.nombre} onEdit={onEdit} onDeleted={onDeleted} data={h as unknown as Record<string, unknown>} /></Td>
-        </tr>
-      ))}</tbody>
-    </TableWrapper>
-  );
-}
-
-function OtrosTable({ data, onEdit, onDeleted }: { data: OtroMaterial[]; onEdit: (d: Record<string, unknown>) => void; onDeleted: () => void }) {
-  const t = useTranslations("inventario");
-  if (!data.length) return <EmptyState label={t("otros")} />;
-  return (
-    <TableWrapper>
-      <thead><tr><Th>{t("descripcionLabel")}</Th><Th>{t("calibre")}</Th><Th>{t("tamano")}</Th><Th>{t("longitud")}</Th><Th>{t("cantidad")}</Th><Th>{t("precioPorMetro")}</Th><Th></Th></tr></thead>
-      <tbody>{data.map(o => (
-        <tr key={o.id} className="hover:bg-gray-50">
-          <Td className="font-medium">{o.descripcion}</Td>
-          <Td>{o.calibre ?? "—"}</Td>
-          <Td>{o.tamano_pulgadas ? `${o.tamano_pulgadas}"` : "—"}</Td>
-          <Td>{o.longitud ? `${o.longitud} m` : "—"}</Td>
-          <Td><div className="flex items-center gap-2">{o.cantidad}<LowStockBadge cantidad={o.cantidad} threshold={3} /></div></Td>
-          <Td>{o.precio_por_metro ? `₡ ${o.precio_por_metro.toLocaleString()}` : "—"}</Td>
-          <Td><Actions type="otro_material" id={o.id} name={o.descripcion} onEdit={onEdit} onDeleted={onDeleted} data={o as unknown as Record<string, unknown>} /></Td>
+      </thead>
+      <tbody>{items.map(i => (
+        <tr key={i.id} className="hover:bg-gray-50">
+          {showTipo && <Td><span className="badge-success capitalize">{String(a(i, "tipo"))}</span></Td>}
+          <Td className="font-medium">{String(a(i, "calibre"))}</Td>
+          <Td>{String(a(i, "tamano_pulgadas"))}&quot;</Td>
+          <Td>{String(a(i, "longitud"))} m</Td>
+          <Td><div className="flex items-center gap-2">{i.cantidad}<LowStockBadge cantidad={i.cantidad} threshold={threshold} /></div></Td>
+          <Td>{i.precio ? `₡ ${Number(i.precio).toLocaleString()}` : "—"}</Td>
+          <Td><RowActions item={i} onEdit={onEdit} onDeleted={onDeleted} /></Td>
         </tr>
       ))}</tbody>
     </TableWrapper>

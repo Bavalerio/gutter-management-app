@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { ChevronLeft, ChevronRight, Plus, Pencil, Trash2, X, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations, useLocale } from "next-intl";
+import useSWR from "swr";
 import { formatCurrency } from "@/lib/utils";
 import type { Empleado, AsistenciaRecord, WeeklyAttendance } from "@/modules/personal";
 
@@ -139,12 +140,23 @@ export function PersonalClient() {
   const locale = useLocale();
 
   const [monday, setMonday] = useState(() => getMondayOf(new Date()));
-  const [data, setData]     = useState<WeeklyAttendance | null>(null);
-  const [loading, setLoading] = useState(true);
-
   const [attendanceMap, setAttendanceMap] = useState<Record<string, number>>({});
   const [modal, setModal] = useState<"add" | Empleado | null>(null);
   const [searchQ, setSearchQ] = useState("");
+
+  const weekKey = `/api/asistencia?week=${toYMD(monday)}`;
+  const { data, isLoading: loading, mutate } = useSWR<WeeklyAttendance>(weekKey, (url: string) => fetch(url).then(r => r.json()), {
+    dedupingInterval: 10 * 1000,
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false,
+  });
+
+  useEffect(() => {
+    if (!data) return;
+    const map: Record<string, number> = {};
+    data.records.forEach((r: AsistenciaRecord) => { map[`${r.personal_id}_${r.fecha}`] = r.valor ?? (r.presente ? 1 : 0); });
+    setAttendanceMap(map);
+  }, [data]);
 
   const weekDates = getWeekDates(monday);
   const intlLocale = locale === "es" ? "es-CR" : "en-US";
@@ -153,21 +165,6 @@ export function PersonalClient() {
     const d = new Date(2024, 0, 1 + i); // Jan 1 2024 is a Monday
     return d.toLocaleDateString(intlLocale, { weekday: "short" });
   });
-
-  const loadWeek = useCallback(async (mon: Date) => {
-    setLoading(true);
-    const res = await fetch(`/api/asistencia?week=${toYMD(mon)}`);
-    if (res.ok) {
-      const d = await res.json() as WeeklyAttendance;
-      setData(d);
-      const map: Record<string, number> = {};
-      d.records.forEach((r: AsistenciaRecord) => { map[`${r.personal_id}_${r.fecha}`] = r.valor ?? (r.presente ? 1 : 0); });
-      setAttendanceMap(map);
-    }
-    setLoading(false);
-  }, []);
-
-  useEffect(() => { loadWeek(monday); }, [monday, loadWeek]);
 
   function prevWeek() { const d = new Date(monday); d.setDate(d.getDate() - 7); setMonday(d); }
   function nextWeek() { const d = new Date(monday); d.setDate(d.getDate() + 7); setMonday(d); }
@@ -201,7 +198,7 @@ export function PersonalClient() {
     });
     if (res.ok) {
       toast.success(t("empleadoEliminado"));
-      loadWeek(monday);
+      void mutate();
     } else {
       toast.error(t("errorEliminar"));
     }
@@ -209,7 +206,7 @@ export function PersonalClient() {
 
   function handleSaved() {
     setModal(null);
-    loadWeek(monday);
+    void mutate();
   }
 
   const allEmpleados = data?.empleados ?? [];

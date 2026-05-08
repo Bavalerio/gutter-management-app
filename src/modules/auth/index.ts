@@ -3,7 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { cache } from "react";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
 
-export type UserRole = "admin" | "operario";
+export type UserRole = "admin" | "member";
 export type Pais = "CR" | "PA";
 
 export interface UserProfile {
@@ -27,7 +27,7 @@ const getProfileFromDB = cache(async (userId: string) => {
   if (!data) {
     // First login — create the row. Ignore if a race already created it.
     try { await sb.from("profiles").insert({ id: userId }); } catch { /* race — row already exists */ }
-    return { full_name: null, role: "operario" as UserRole, pais_default: "CR" as Pais };
+    return { full_name: null, role: "member" as UserRole, pais_default: "CR" as Pais };
   }
   return data;
 });
@@ -37,8 +37,11 @@ export async function getCurrentUser(): Promise<UserProfile> {
   if (!userId) redirect("/sign-in");
 
   // Role from Clerk publicMetadata — available from the JWT, zero extra network call.
-  // Falls back to Supabase if not yet synced (existing users before metadata was added).
-  const clerkRole = (sessionClaims?.publicMetadata as { role?: string } | null)?.role as UserRole | undefined;
+  // Only trust the value if it matches a currently valid role; stale JWTs may still
+  // carry the old "operario" string, in which case we fall back to Supabase.
+  const rawClerkRole = (sessionClaims?.publicMetadata as { role?: string } | null)?.role;
+  const clerkRole: UserRole | undefined =
+    rawClerkRole === "admin" || rawClerkRole === "member" ? rawClerkRole : undefined;
 
   // One Supabase call, deduped within the request by React cache().
   const profile = await getProfileFromDB(userId);
@@ -48,7 +51,7 @@ export async function getCurrentUser(): Promise<UserProfile> {
     // email is in Clerk's default JWT claims
     email: (sessionClaims as Record<string, unknown>)?.email as string ?? "",
     full_name: profile.full_name ?? null,
-    role: clerkRole ?? (profile.role as UserRole) ?? "operario",
+    role: clerkRole ?? (profile.role as UserRole) ?? "member",
     pais_default: (profile.pais_default as Pais) ?? "CR",
   };
 }

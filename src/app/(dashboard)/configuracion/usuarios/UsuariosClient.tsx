@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 interface Profile {
   id: string;
   full_name: string | null;
-  role: "admin" | "operario";
+  role: "admin" | "member";
   pais_default: string;
   created_at: string;
 }
@@ -26,7 +26,7 @@ export function UsuariosClient({ currentUserId }: { currentUserId: string }) {
       .catch(() => setLoading(false));
   }, []);
 
-  async function changeRole(userId: string, role: "admin" | "operario") {
+  async function changeRole(userId: string, role: "admin" | "member") {
     setSaving(userId);
     const res = await fetch("/api/auth/users", {
       method: "PATCH",
@@ -88,9 +88,9 @@ export function UsuariosClient({ currentUserId }: { currentUserId: string }) {
                       className="input text-xs py-1 h-7 px-2"
                       value={u.role}
                       disabled={saving === u.id}
-                      onChange={e => changeRole(u.id, e.target.value as "admin" | "operario")}
+                      onChange={e => changeRole(u.id, e.target.value as "admin" | "member")}
                     >
-                      <option value="operario">{t("roles.operario")}</option>
+                      <option value="member">{t("roles.member")}</option>
                       <option value="admin">{t("roles.admin")}</option>
                     </select>
                   )}

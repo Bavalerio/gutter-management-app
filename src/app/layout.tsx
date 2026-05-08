@@ -9,8 +9,11 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Control Industrial",
+  title: "DS Valerio",
   description: "Sistema de gestión para hojalatería",
+  icons: {
+    icon: "/dsvalerio-logo-01.svg",
+  },
 };
 
 export default async function RootLayout({
