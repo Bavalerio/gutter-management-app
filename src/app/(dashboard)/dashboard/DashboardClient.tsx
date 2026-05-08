@@ -1,8 +1,6 @@
 "use client";
 
 import useSWR from "swr";
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { Package, ShoppingCart, TrendingUp, TrendingDown } from "lucide-react";
 import { TopBar } from "@/components/layout/TopBar";
@@ -47,7 +45,6 @@ function DashboardSkeleton() {
 }
 
 export function DashboardClient() {
-  const router = useRouter();
   const t = useTranslations("dashboard");
   const ti = useTranslations("inventario");
 
@@ -56,10 +53,6 @@ export function DashboardClient() {
     revalidateOnFocus: false,
     revalidateOnReconnect: false,
   });
-
-  useEffect(() => {
-    if ((error as { status?: number })?.status === 401) router.push("/sign-in");
-  }, [error, router]);
 
   if (isLoading) return <DashboardSkeleton />;
 

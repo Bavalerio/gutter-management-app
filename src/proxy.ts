@@ -29,10 +29,14 @@ export default clerkMiddleware(async (auth, req) => {
     return NextResponse.redirect(new URL("/dashboard", req.url));
   }
 
-  // Enforce admin-only routes using Clerk publicMetadata (no DB call)
-  const role = (sessionClaims?.publicMetadata as { role?: string } | null)?.role;
-  if (isAdminRoute(req) && role !== "admin") {
-    return NextResponse.redirect(new URL("/dashboard", req.url));
+  // Enforce admin-only routes using Clerk publicMetadata (no DB call).
+  // Only trust the role if it is a currently valid value; stale JWTs may still
+  // carry "operario". If the role is unknown, skip the middleware check and let
+  // the page-level auth fall back to Supabase.
+  const rawRole = (sessionClaims?.publicMetadata as { role?: string } | null)?.role;
+  const validRole = rawRole === "admin" || rawRole === "member" ? rawRole : undefined;
+  if (isAdminRoute(req) && validRole === "member") {
+    return NextResponse.redirect(new URL("/inventario", req.url));
   }
 
   return NextResponse.next();

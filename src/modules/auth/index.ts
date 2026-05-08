@@ -37,8 +37,11 @@ export async function getCurrentUser(): Promise<UserProfile> {
   if (!userId) redirect("/sign-in");
 
   // Role from Clerk publicMetadata — available from the JWT, zero extra network call.
-  // Falls back to Supabase if not yet synced (existing users before metadata was added).
-  const clerkRole = (sessionClaims?.publicMetadata as { role?: string } | null)?.role as UserRole | undefined;
+  // Only trust the value if it matches a currently valid role; stale JWTs may still
+  // carry the old "operario" string, in which case we fall back to Supabase.
+  const rawClerkRole = (sessionClaims?.publicMetadata as { role?: string } | null)?.role;
+  const clerkRole: UserRole | undefined =
+    rawClerkRole === "admin" || rawClerkRole === "member" ? rawClerkRole : undefined;
 
   // One Supabase call, deduped within the request by React cache().
   const profile = await getProfileFromDB(userId);

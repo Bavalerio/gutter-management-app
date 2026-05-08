@@ -11,8 +11,11 @@ export async function requireAuth(): Promise<AuthUser | null> {
   if (!userId) return null;
 
   // Prefer role from Clerk publicMetadata (JWT, no DB call).
-  const clerkRole = (sessionClaims?.publicMetadata as { role?: string } | null)?.role;
-  if (clerkRole) return { id: userId, role: clerkRole as "admin" | "member" };
+  // Validate the value — stale JWTs may still carry the old "operario" string.
+  const rawClerkRole = (sessionClaims?.publicMetadata as { role?: string } | null)?.role;
+  if (rawClerkRole === "admin" || rawClerkRole === "member") {
+    return { id: userId, role: rawClerkRole };
+  }
 
   // Fallback: read from Supabase (existing users before Clerk metadata was synced).
   const sb = getSupabaseAdminClient();
