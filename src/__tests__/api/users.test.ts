@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 
-const { mockRequireAuth, mockOrder, mockUpsertSb } = vi.hoisted(() => {
+const { mockRequireAuth, mockOrder, mockUpsertSb, mockUpdateUserMetadata } = vi.hoisted(() => {
   const mockOrder = vi.fn();
   const mockUpsertSb = vi.fn(() => Promise.resolve({ error: null }));
   const mockSingle = vi.fn();
@@ -10,8 +10,15 @@ const { mockRequireAuth, mockOrder, mockUpsertSb } = vi.hoisted(() => {
   const mockUpdate = vi.fn(() => ({ eq: vi.fn(() => Promise.resolve({ error: null })) }));
   const mockFrom = vi.fn(() => ({ select: mockSelect, update: mockUpdate, upsert: mockUpsertSb }));
   const mockRequireAuth = vi.fn();
-  return { mockRequireAuth, mockOrder, mockUpsertSb, mockFrom, mockSingle };
+  const mockUpdateUserMetadata = vi.fn(() => Promise.resolve());
+  return { mockRequireAuth, mockOrder, mockUpsertSb, mockFrom, mockSingle, mockUpdateUserMetadata };
 });
+
+vi.mock("@clerk/nextjs/server", () => ({
+  clerkClient: vi.fn(() => Promise.resolve({
+    users: { updateUserMetadata: mockUpdateUserMetadata },
+  })),
+}));
 
 vi.mock("@/lib/require-auth", () => ({ requireAuth: mockRequireAuth }));
 vi.mock("@/lib/supabase/server", () => ({
