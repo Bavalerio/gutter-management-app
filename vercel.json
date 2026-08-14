@@ -1,5 +1,6 @@
 {
   "regions": ["pdx1"],
+  "nodeVersion": "24.x",
   "crons": [
     {
       "path": "/api/reports/weekly",
