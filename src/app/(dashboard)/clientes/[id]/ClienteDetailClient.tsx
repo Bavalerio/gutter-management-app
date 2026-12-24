@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import type { Cliente, IdTipo } from "@/modules/clientes";
+import { useSavingAction } from "@/hooks/useSavingAction";
 
 export function ClienteDetailClient({ cliente }: { cliente: Cliente }) {
   const t = useTranslations("clientes");
@@ -18,32 +20,36 @@ export function ClienteDetailClient({ cliente }: { cliente: Cliente }) {
   const [idTipo,    setIdTipo]    = useState<IdTipo | "">(cliente.id_tipo ?? "");
   const [idNumero,  setIdNumero]  = useState(cliente.id_numero  ?? "");
   const [notas,     setNotas]     = useState(cliente.notas      ?? "");
-  const [saving,    setSaving]    = useState(false);
+  const { saving, run } = useSavingAction();
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     if (!nombre.trim()) return;
-    setSaving(true);
 
-    const res = await fetch(`/api/clientes/${cliente.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        nombre: nombre.trim(),
-        telefono: telefono.trim() || null,
-        email:    email.trim()    || null,
-        pais,
-        id_tipo:   idTipo  || null,
-        id_numero: idNumero.trim() || null,
-        notas:     notas.trim()   || null,
-      }),
-    });
+    try {
+      const res = await run(() =>
+        fetch(`/api/clientes/${cliente.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            nombre: nombre.trim(),
+            telefono: telefono.trim() || null,
+            email:    email.trim()    || null,
+            pais,
+            id_tipo:   idTipo  || null,
+            id_numero: idNumero.trim() || null,
+            notas:     notas.trim()   || null,
+          }),
+        })
+      );
 
-    setSaving(false);
-    if (res.ok) {
-      toast.success(t("clienteGuardado"));
-      router.refresh();
-    } else {
+      if (res.ok) {
+        toast.success(t("clienteGuardado"));
+        router.refresh();
+      } else {
+        toast.error(t("errorGuardar"));
+      }
+    } catch {
       toast.error(t("errorGuardar"));
     }
   }
@@ -110,7 +116,8 @@ export function ClienteDetailClient({ cliente }: { cliente: Cliente }) {
           />
         </div>
 
-        <button type="submit" className="btn-primary w-full" disabled={saving}>
+        <button type="submit" className="btn-primary w-full inline-flex items-center justify-center gap-2" disabled={saving}>
+          {saving && <Loader2 size={16} className="animate-spin" />}
           {saving ? tc("guardando") : tc("guardar")}
         </button>
       </form>

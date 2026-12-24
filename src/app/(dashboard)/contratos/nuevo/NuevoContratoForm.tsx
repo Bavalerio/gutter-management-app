@@ -2,15 +2,18 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
+import { useSavingAction } from "@/hooks/useSavingAction";
 
 export function NuevoContratoForm() {
   const t = useTranslations("contratos");
   const tc = useTranslations("common");
   const tcl = useTranslations("clientes");
   const router = useRouter();
-  const [saving, setSaving] = useState(false);
+  const { saving, run } = useSavingAction();
+  const [navigating, setNavigating] = useState(false);
 
   const [cliente, setCliente] = useState("");
   const [idTipo, setIdTipo] = useState("");
@@ -30,32 +33,37 @@ export function NuevoContratoForm() {
     if (!descripcion.trim()) { toast.error(t("descripcionServicio") + " requerida"); return; }
     if (isNaN(montoNum) || montoNum <= 0) { toast.error(tc("monto") + " debe ser mayor a 0"); return; }
 
-    setSaving(true);
-    const res = await fetch("/api/contratos", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        cliente_nombre:    cliente.trim(),
-        cliente_id_tipo:   idTipo || undefined,
-        cliente_id_numero: idNumero.trim() || undefined,
-        descripcion:       descripcion.trim(),
-        monto:             montoNum,
-        moneda,
-        pais,
-        fecha_inicio:      fechaInicio || undefined,
-        fecha_fin:         fechaFin || undefined,
-        condiciones:       condiciones.trim() || undefined,
-      }),
-    });
-    setSaving(false);
+    try {
+      const res = await run(() =>
+        fetch("/api/contratos", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            cliente_nombre:    cliente.trim(),
+            cliente_id_tipo:   idTipo || undefined,
+            cliente_id_numero: idNumero.trim() || undefined,
+            descripcion:       descripcion.trim(),
+            monto:             montoNum,
+            moneda,
+            pais,
+            fecha_inicio:      fechaInicio || undefined,
+            fecha_fin:         fechaFin || undefined,
+            condiciones:       condiciones.trim() || undefined,
+          }),
+        })
+      );
 
-    if (res.ok) {
-      toast.success(t("contratoCreado"));
-      router.push("/contratos");
-      router.refresh();
-    } else {
-      const j = await res.json();
-      toast.error(j.error ?? t("errorCrear"));
+      if (res.ok) {
+        toast.success(t("contratoCreado"));
+        setNavigating(true);
+        router.push("/contratos");
+        router.refresh();
+      } else {
+        const j = await res.json();
+        toast.error(j.error ?? t("errorCrear"));
+      }
+    } catch {
+      toast.error(t("errorCrear"));
     }
   }
 
@@ -148,11 +156,12 @@ export function NuevoContratoForm() {
       </div>
 
       <div className="flex gap-3">
-        <button type="button" onClick={() => router.back()} className="btn-secondary flex-1">
+        <button type="button" onClick={() => router.back()} className="btn-secondary flex-1" disabled={saving || navigating}>
           {tc("cancelar")}
         </button>
-        <button type="submit" className="btn-primary flex-1" disabled={saving}>
-          {saving ? t("creando") : t("crearContrato")}
+        <button type="submit" className="btn-primary flex-1 inline-flex items-center justify-center gap-2" disabled={saving || navigating}>
+          {(saving || navigating) && <Loader2 size={16} className="animate-spin" />}
+          {saving || navigating ? t("creando") : t("crearContrato")}
         </button>
       </div>
     </form>

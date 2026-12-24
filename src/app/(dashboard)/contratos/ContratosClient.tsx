@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { FileDown } from "lucide-react";
+import { FileDown, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import type { Contrato, ContratoEstado } from "@/modules/contratos";
+import { useSavingAction } from "@/hooks/useSavingAction";
 
 const ESTADO_COLORS: Record<ContratoEstado, string> = {
   borrador:  "text-yellow-700 bg-yellow-50 border-yellow-200",
@@ -22,21 +23,34 @@ export function ContratosClient({ contratos: initial }: { contratos: Contrato[] 
   const t = useTranslations("contratos");
   const tc = useTranslations("common");
   const [contratos, setContratos] = useState(initial);
-  const [saving, setSaving] = useState<string | null>(null);
+  // Tracks every row currently saving, not just the last one - two rows can
+  // be mid-save independently, and one finishing must not clear the other's
+  // disabled/spinner state.
+  const [savingIds, setSavingIds] = useState<Set<string>>(new Set());
+  const { run } = useSavingAction();
 
   async function changeEstado(id: string, estado: ContratoEstado) {
-    setSaving(id);
-    const res = await fetch(`/api/contratos/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ estado }),
-    });
-    setSaving(null);
-    if (res.ok) {
-      setContratos(cs => cs.map(c => c.id === id ? { ...c, estado } : c));
-      toast.success("Estado actualizado");
-    } else {
-      toast.error("Error al actualizar estado");
+    setSavingIds(prev => new Set(prev).add(id));
+    try {
+      const res = await run(() =>
+        fetch(`/api/contratos/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ estado }),
+        })
+      );
+      if (res.ok) {
+        setContratos(cs => cs.map(c => c.id === id ? { ...c, estado } : c));
+        toast.success("Estado actualizado");
+      } else {
+        toast.error("Error al actualizar estado");
+      }
+    } finally {
+      setSavingIds(prev => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
     }
   }
 
@@ -77,16 +91,19 @@ export function ContratosClient({ contratos: initial }: { contratos: Contrato[] 
                 <td className="px-4 py-3 text-gray-600 max-w-xs truncate">{c.descripcion}</td>
                 <td className="px-4 py-3 text-gray-800 font-medium">{formatMoney(c.monto, c.moneda)}</td>
                 <td className="px-4 py-3">
-                  <select
-                    className={`text-xs font-medium border px-2 py-1 rounded-full focus:outline-none ${ESTADO_COLORS[c.estado]}`}
-                    value={c.estado}
-                    disabled={saving === c.id}
-                    onChange={e => changeEstado(c.id, e.target.value as ContratoEstado)}
-                  >
-                    {(["borrador", "firmado", "cancelado"] as ContratoEstado[]).map(e => (
-                      <option key={e} value={e}>{t(`estados.${e}`)}</option>
-                    ))}
-                  </select>
+                  <span className="inline-flex items-center gap-2">
+                    {savingIds.has(c.id) && <Loader2 size={14} className="animate-spin text-gray-400" />}
+                    <select
+                      className={`text-xs font-medium border px-2 py-1 rounded-full focus:outline-none ${ESTADO_COLORS[c.estado]}`}
+                      value={c.estado}
+                      disabled={savingIds.has(c.id)}
+                      onChange={e => changeEstado(c.id, e.target.value as ContratoEstado)}
+                    >
+                      {(["borrador", "firmado", "cancelado"] as ContratoEstado[]).map(e => (
+                        <option key={e} value={e}>{t(`estados.${e}`)}</option>
+                      ))}
+                    </select>
+                  </span>
                 </td>
                 <td className="px-4 py-3 text-right">
                   <a

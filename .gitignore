@@ -26,6 +26,11 @@ yarn-error.log*
 # Local env files
 .env*.local
 .env
+.env.local.backup
+
+# Auto-generated AI agent docs (next.config agentRules)
+/AGENTS.md
+/CLAUDE.md
 
 # Vercel
 .vercel

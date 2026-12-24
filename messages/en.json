@@ -23,6 +23,7 @@
     "descargar": "Download",
     "cargando": "Loading…",
     "guardando": "Saving…",
+    "errorGuardar": "Error saving",
     "sinResultados": "No results",
     "pais": "Country",
     "moneda": "Currency",
