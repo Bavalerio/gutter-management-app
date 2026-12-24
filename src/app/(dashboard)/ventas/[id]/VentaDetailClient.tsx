@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, X, Check, ChevronDown, ChevronUp, Plus, Ban, FileDown } from "lucide-react";
+import { Pencil, X, Check, ChevronDown, ChevronUp, Loader2, Plus, Ban, FileDown } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { formatCurrency, formatDate, paisLabel } from "@/lib/utils";
 import type { Venta, VentaItem, VentaAuditLog, VentaEstado } from "@/modules/sales";
+import { useSavingAction } from "@/hooks/useSavingAction";
 
 const ESTADO_COLORS: Record<VentaEstado, string> = {
   pendiente: "text-yellow-700 bg-yellow-50 border-yellow-200",
@@ -16,7 +17,15 @@ const ESTADO_COLORS: Record<VentaEstado, string> = {
 };
 
 // ── Motivo modal ──────────────────────────────────────────────────────────────
-function MotivoModal({ onConfirm, onCancel }: { onConfirm: (m: string) => void; onCancel: () => void }) {
+function MotivoModal({
+  onConfirm,
+  onCancel,
+  saving,
+}: {
+  onConfirm: (m: string) => void;
+  onCancel: () => void;
+  saving: boolean;
+}) {
   const t = useTranslations("ventas");
   const tc = useTranslations("common");
   const [motivo, setMotivo] = useState("");
@@ -33,15 +42,17 @@ function MotivoModal({ onConfirm, onCancel }: { onConfirm: (m: string) => void; 
           autoFocus
         />
         <div className="flex gap-2">
-          <button onClick={onCancel} className="btn-secondary flex-1">{tc("cancelar")}</button>
+          <button onClick={onCancel} className="btn-secondary flex-1" disabled={saving}>{tc("cancelar")}</button>
           <button
             onClick={() => {
               if (!motivo.trim()) { toast.error(t("motivoRequerido")); return; }
               onConfirm(motivo.trim());
             }}
-            className="btn-primary flex-1"
+            className="btn-primary flex-1 inline-flex items-center justify-center gap-2"
+            disabled={saving}
           >
-            {tc("confirmar")}
+            {saving && <Loader2 size={16} className="animate-spin" />}
+            {saving ? tc("guardando") : tc("confirmar")}
           </button>
         </div>
       </div>
@@ -68,15 +79,16 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
   const [hCliente, setHCliente] = useState(venta.cliente_nombre ?? "");
   const [hTel, setHTel]         = useState(venta.cliente_tel ?? "");
   const [hNotas, setHNotas]     = useState(venta.notas ?? "");
-  const [savingHeader, setSavingHeader] = useState(false);
+  const { saving: savingHeader, run: runHeader } = useSavingAction();
 
   // Item price edit state
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [newPrice, setNewPrice]           = useState("");
   const [pendingItemId, setPendingItemId] = useState<string | null>(null);
+  const { saving: savingItemPrice, run: runItemPrice } = useSavingAction();
 
   // Estado change state
-  const [savingEstado, setSavingEstado] = useState(false);
+  const { saving: savingEstado, run: runEstado } = useSavingAction();
 
   // Add-line state
   const [showAddLine, setShowAddLine] = useState(false);
@@ -84,7 +96,7 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
   const [addDesc, setAddDesc]         = useState("");
   const [addQty, setAddQty]           = useState("1");
   const [addPrice, setAddPrice]       = useState("");
-  const [savingLine, setSavingLine]   = useState(false);
+  const { saving: savingLine, run: runLine } = useSavingAction();
 
   const campoLabels: Record<string, string> = {
     cliente_nombre:      t("campoLabels.cliente_nombre"),
@@ -117,21 +129,25 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
   ];
 
   async function changeEstado(estado: VentaEstado) {
-    setSavingEstado(true);
-    const res = await fetch(`/api/sales/${venta.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type: "estado", estado }),
-    });
-    setSavingEstado(false);
-    if (res.ok) {
-      setVenta(v => ({ ...v, estado }));
-      toast.success(t("estadoActualizado"));
-      reloadAuditLog();
-      router.refresh();
-    } else {
-      const j = await res.json();
-      toast.error(j.error ?? t("errorCambiarEstado"));
+    try {
+      const res = await runEstado(() =>
+        fetch(`/api/sales/${venta.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type: "estado", estado }),
+        })
+      );
+      if (res.ok) {
+        setVenta(v => ({ ...v, estado }));
+        toast.success(t("estadoActualizado"));
+        reloadAuditLog();
+        router.refresh();
+      } else {
+        const j = await res.json();
+        toast.error(j.error ?? t("errorCambiarEstado"));
+      }
+    } catch {
+      toast.error(t("errorCambiarEstado"));
     }
   }
 
@@ -146,34 +162,38 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
   }
 
   async function saveHeader() {
-    setSavingHeader(true);
-    const res = await fetch(`/api/sales/${venta.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        type: "header",
-        changes: {
+    try {
+      const res = await runHeader(() =>
+        fetch(`/api/sales/${venta.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: "header",
+            changes: {
+              cliente_nombre: hCliente.trim() || null,
+              cliente_tel:    hTel.trim() || null,
+              notas:          hNotas.trim() || null,
+            },
+          }),
+        })
+      );
+      if (res.ok) {
+        setVenta(v => ({
+          ...v,
           cliente_nombre: hCliente.trim() || null,
           cliente_tel:    hTel.trim() || null,
           notas:          hNotas.trim() || null,
-        },
-      }),
-    });
-    setSavingHeader(false);
-    if (res.ok) {
-      setVenta(v => ({
-        ...v,
-        cliente_nombre: hCliente.trim() || null,
-        cliente_tel:    hTel.trim() || null,
-        notas:          hNotas.trim() || null,
-      }));
-      setEditingHeader(false);
-      toast.success(t("datosActualizados"));
-      reloadAuditLog();
-      router.refresh();
-    } else {
-      const j = await res.json();
-      toast.error(j.error ?? t("errorGuardar"));
+        }));
+        setEditingHeader(false);
+        toast.success(t("datosActualizados"));
+        reloadAuditLog();
+        router.refresh();
+      } else {
+        const j = await res.json();
+        toast.error(j.error ?? t("errorGuardar"));
+      }
+    } catch {
+      toast.error(t("errorGuardar"));
     }
   }
 
@@ -182,23 +202,28 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
     const price = parseFloat(newPrice);
     if (isNaN(price) || price < 0) { toast.error(t("precioInvalido")); return; }
 
-    const res = await fetch(`/api/sales/${venta.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type: "item_price", item_id: pendingItemId, new_price: price, motivo }),
-    });
+    try {
+      const res = await runItemPrice(() =>
+        fetch(`/api/sales/${venta.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type: "item_price", item_id: pendingItemId, new_price: price, motivo }),
+        })
+      );
 
-    setPendingItemId(null);
-    setEditingItemId(null);
-
-    if (res.ok) {
-      await reloadVenta();
-      toast.success(t("estadoActualizado"));
-      reloadAuditLog();
-      router.refresh();
-    } else {
-      const j = await res.json();
-      toast.error(j.error ?? t("errorGuardar"));
+      if (res.ok) {
+        setPendingItemId(null);
+        setEditingItemId(null);
+        await reloadVenta();
+        toast.success(t("estadoActualizado"));
+        reloadAuditLog();
+        router.refresh();
+      } else {
+        const j = await res.json();
+        toast.error(j.error ?? t("errorGuardar"));
+      }
+    } catch {
+      toast.error(t("errorGuardar"));
     }
   }
 
@@ -209,29 +234,33 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
     if (isNaN(qty)  || qty  <= 0)  { toast.error(t("cantInvalida")); return; }
     if (isNaN(price) || price < 0) { toast.error(t("precioInvalido")); return; }
 
-    setSavingLine(true);
-    const res = await fetch(`/api/sales/${venta.id}/items`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        item_type: addType,
-        descripcion: addDesc.trim(),
-        cantidad: qty,
-        precio_unitario: price,
-      }),
-    });
-    setSavingLine(false);
+    try {
+      const res = await runLine(() =>
+        fetch(`/api/sales/${venta.id}/items`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            item_type: addType,
+            descripcion: addDesc.trim(),
+            cantidad: qty,
+            precio_unitario: price,
+          }),
+        })
+      );
 
-    if (res.ok) {
-      await reloadVenta();
-      reloadAuditLog();
-      setShowAddLine(false);
-      setAddDesc(""); setAddQty("1"); setAddPrice(""); setAddType("servicio");
-      toast.success(t("lineaAgregadaOk"));
-      router.refresh();
-    } else {
-      const j = await res.json();
-      toast.error(j.error ?? t("errorAgregarLinea"));
+      if (res.ok) {
+        await reloadVenta();
+        reloadAuditLog();
+        setShowAddLine(false);
+        setAddDesc(""); setAddQty("1"); setAddPrice(""); setAddType("servicio");
+        toast.success(t("lineaAgregadaOk"));
+        router.refresh();
+      } else {
+        const j = await res.json();
+        toast.error(j.error ?? t("errorAgregarLinea"));
+      }
+    } catch {
+      toast.error(t("errorAgregarLinea"));
     }
   }
 
@@ -281,7 +310,8 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
               <div className="flex gap-2">
                 <button onClick={() => setEditingHeader(false)} className="btn-secondary p-1.5"><X size={14} /></button>
                 <button onClick={saveHeader} disabled={savingHeader} className="btn-primary flex items-center gap-1 text-sm py-1.5 px-3">
-                  <Check size={13} /> {savingHeader ? tc("guardando") : tc("guardar")}
+                  {savingHeader ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
+                  {savingHeader ? tc("guardando") : tc("guardar")}
                 </button>
               </div>
             )
@@ -315,16 +345,19 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
           <div>
             <label className="label">{t("estadoDePago")}</label>
             {!venta.anulada ? (
-              <select
-                className={`input text-sm border font-medium ${ESTADO_COLORS[venta.estado]}`}
-                value={venta.estado}
-                disabled={savingEstado}
-                onChange={e => changeEstado(e.target.value as VentaEstado)}
-              >
-                {estadoOptions.map(o => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
-                ))}
-              </select>
+              <span className="inline-flex items-center gap-2 w-full">
+                {savingEstado && <Loader2 size={14} className="animate-spin text-gray-400 shrink-0" />}
+                <select
+                  className={`input text-sm border font-medium ${ESTADO_COLORS[venta.estado]}`}
+                  value={venta.estado}
+                  disabled={savingEstado}
+                  onChange={e => changeEstado(e.target.value as VentaEstado)}
+                >
+                  {estadoOptions.map(o => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
+              </span>
             ) : (
               <span className={`inline-flex text-xs font-medium border px-2 py-0.5 rounded-full ${ESTADO_COLORS.anulada}`}>
                 {t("estados.anulada")}
@@ -454,14 +487,15 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
                       onClick={saveAddLine}
                       disabled={savingLine}
                       className="p-1.5 text-green-600 hover:text-green-700 disabled:opacity-50"
-                      title={tc("guardar")}
+                      title={savingLine ? tc("guardando") : tc("guardar")}
                     >
-                      <Check size={15} />
+                      {savingLine ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
                     </button>
                     <button
                       onClick={() => { setShowAddLine(false); setAddDesc(""); setAddQty("1"); setAddPrice(""); }}
                       className="p-1.5 text-gray-400 hover:text-gray-600"
                       title={tc("cancelar")}
+                      disabled={savingLine}
                     >
                       <X size={15} />
                     </button>
@@ -540,6 +574,7 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
         <MotivoModal
           onConfirm={saveItemPrice}
           onCancel={() => setPendingItemId(null)}
+          saving={savingItemPrice}
         />
       )}
     </div>

@@ -2,12 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { Plus, X, Search } from "lucide-react";
+import { Loader2, Plus, X, Search } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { formatCurrency, formatDate, paisLabel, cn } from "@/lib/utils";
 import type { Transaction, FinanceFilters } from "@/modules/finance";
 import type { Moneda, Pais } from "@/modules/sales";
+import { useSavingAction } from "@/hooks/useSavingAction";
 
 // ── Filter bar ────────────────────────────────────────────────────────────────
 function FilterBar({ filters }: { filters: FinanceFilters }) {
@@ -163,7 +164,7 @@ export function FinanzasClient({ transactions, userId, filters }: Props) {
 function TransactionModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const t = useTranslations("finanzas");
   const tc = useTranslations("common");
-  const [saving, setSaving] = useState(false);
+  const { saving, run } = useSavingAction();
   const [tipo, setTipo] = useState<"ingreso" | "egreso">("egreso");
   const [monto, setMonto] = useState("");
   const [descripcion, setDescripcion] = useState("");
@@ -178,21 +179,25 @@ function TransactionModal({ onClose, onSaved }: { onClose: () => void; onSaved: 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!monto || !descripcion) return;
-    setSaving(true);
 
-    const res = await fetch("/api/finance", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tipo, monto: parseFloat(monto), descripcion, categoria: categoria || undefined, moneda, pais }),
-    });
+    try {
+      const res = await run(() =>
+        fetch("/api/finance", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tipo, monto: parseFloat(monto), descripcion, categoria: categoria || undefined, moneda, pais }),
+        })
+      );
 
-    setSaving(false);
-    if (res.ok) {
-      toast.success("Movimiento registrado");
-      onSaved();
-    } else {
-      const j = await res.json();
-      toast.error(j.error ?? "Error al guardar");
+      if (res.ok) {
+        toast.success("Movimiento registrado");
+        onSaved();
+      } else {
+        const j = await res.json();
+        toast.error(j.error ?? "Error al guardar");
+      }
+    } catch {
+      toast.error("Error al guardar");
     }
   }
 
@@ -201,7 +206,7 @@ function TransactionModal({ onClose, onSaved }: { onClose: () => void; onSaved: 
       <div className="card w-full max-w-sm p-6 max-h-[80vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-semibold text-gray-900">{t("registrarMovimiento")}</h2>
-          <button onClick={onClose}><X size={18} className="text-gray-400" /></button>
+          <button onClick={onClose} disabled={saving}><X size={18} className="text-gray-400" /></button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -262,8 +267,9 @@ function TransactionModal({ onClose, onSaved }: { onClose: () => void; onSaved: 
           </div>
 
           <div className="flex gap-2 pt-2">
-            <button type="button" onClick={onClose} className="btn-secondary flex-1">{tc("cancelar")}</button>
-            <button type="submit" className="btn-primary flex-1" disabled={saving}>
+            <button type="button" onClick={onClose} className="btn-secondary flex-1" disabled={saving}>{tc("cancelar")}</button>
+            <button type="submit" className="btn-primary flex-1 inline-flex items-center justify-center gap-2" disabled={saving}>
+              {saving && <Loader2 size={16} className="animate-spin" />}
               {saving ? tc("guardando") : t("registrar")}
             </button>
           </div>

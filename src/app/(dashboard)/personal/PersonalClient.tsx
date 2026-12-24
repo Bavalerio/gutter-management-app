@@ -1,12 +1,16 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { ChevronLeft, ChevronRight, Plus, Pencil, Trash2, X, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, Plus, Pencil, Trash2, X, Search, HandCoins, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations, useLocale } from "next-intl";
 import useSWR from "swr";
 import { formatCurrency } from "@/lib/utils";
 import type { Empleado, AsistenciaRecord, WeeklyAttendance } from "@/modules/personal";
+import type { Adelanto } from "@/modules/personal/types";
+import { calcularSalarioSemana, totalesNetosPorMoneda, totalAdelantosPorEmpleado, MONEDAS } from "@/modules/personal/calculos";
+import { AdelantosModal } from "./AdelantosModal";
+import { useSavingAction } from "@/hooks/useSavingAction";
 
 // ── Date helpers ──────────────────────────────────────────────────────────────
 
@@ -54,7 +58,7 @@ function EmpleadoModal({ initial, onClose, onSaved }: ModalProps) {
   const [salario, setSalario] = useState(String(initial?.salario ?? ""));
   const [pais,    setPais]    = useState(initial?.pais    ?? "CR");
   const [moneda,  setMoneda]  = useState(initial?.moneda  ?? "CRC");
-  const [saving,  setSaving]  = useState(false);
+  const { saving, run } = useSavingAction();
 
   // Sync currency when country changes
   function handlePaisChange(value: string) {
@@ -69,25 +73,29 @@ function EmpleadoModal({ initial, onClose, onSaved }: ModalProps) {
       return;
     }
 
-    setSaving(true);
     const body = initial
       ? { id: initial.id, data: { nombre: nombre.trim(), puesto: puesto.trim(), salario: parseFloat(salario) || 0, pais, moneda } }
       : { nombre: nombre.trim(), puesto: puesto.trim(), salario: parseFloat(salario) || 0, pais, moneda };
 
-    const res = await fetch("/api/personal", {
-      method: initial ? "PUT" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    setSaving(false);
+    try {
+      const res = await run(() =>
+        fetch("/api/personal", {
+          method: initial ? "PUT" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+      );
 
-    if (res.ok) {
-      const saved = await res.json() as Empleado;
-      toast.success(initial ? t("empleadoActualizado") : t("empleadoAgregado"));
-      onSaved(saved);
-    } else {
-      const j = await res.json();
-      toast.error(j.error ?? tc("guardando"));
+      if (res.ok) {
+        const saved = await res.json() as Empleado;
+        toast.success(initial ? t("empleadoActualizado") : t("empleadoAgregado"));
+        onSaved(saved);
+      } else {
+        const j = await res.json();
+        toast.error(j.error ?? tc("errorGuardar"));
+      }
+    } catch {
+      toast.error(tc("errorGuardar"));
     }
   }
 
@@ -98,7 +106,7 @@ function EmpleadoModal({ initial, onClose, onSaved }: ModalProps) {
       <div className="card w-full max-w-md p-6 max-h-[80vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-semibold text-gray-900">{initial ? t("editarEmpleado") : t("agregarEmpleado")}</h2>
-          <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600"><X size={18} /></button>
+          <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600" disabled={saving}><X size={18} /></button>
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
@@ -121,8 +129,9 @@ function EmpleadoModal({ initial, onClose, onSaved }: ModalProps) {
             <input className="input" type="number" min="0" step="0.01" value={salario} onChange={e => setSalario(e.target.value)} placeholder="0.00" />
           </div>
           <div className="flex gap-2 pt-2">
-            <button type="button" onClick={onClose} className="btn-secondary flex-1">{tc("cancelar")}</button>
-            <button type="submit" className="btn-primary flex-1" disabled={saving}>
+            <button type="button" onClick={onClose} className="btn-secondary flex-1" disabled={saving}>{tc("cancelar")}</button>
+            <button type="submit" className="btn-primary flex-1 inline-flex items-center justify-center gap-2" disabled={saving}>
+              {saving && <Loader2 size={16} className="animate-spin" />}
               {saving ? tc("guardando") : tc("guardar")}
             </button>
           </div>
@@ -142,6 +151,7 @@ export function PersonalClient() {
   const [monday, setMonday] = useState(() => getMondayOf(new Date()));
   const [attendanceMap, setAttendanceMap] = useState<Record<string, number>>({});
   const [modal, setModal] = useState<"add" | Empleado | null>(null);
+  const [adelantosModal, setAdelantosModal] = useState<Empleado | null>(null);
   const [searchQ, setSearchQ] = useState("");
 
   const weekKey = `/api/asistencia?week=${toYMD(monday)}`;
@@ -150,6 +160,38 @@ export function PersonalClient() {
     revalidateOnFocus: false,
     revalidateOnReconnect: false,
   });
+
+  const weekStartYMD = toYMD(monday);
+  const weekEndDate = new Date(monday);
+  weekEndDate.setDate(monday.getDate() + 5);
+  const weekEndYMD = toYMD(weekEndDate);
+
+  const adelantosKey = `/api/adelantos?week_start=${weekStartYMD}&week_end=${weekEndYMD}`;
+  const { data: adelantosData, error: adelantosError, isLoading: adelantosLoading, mutate: mutateAdelantos } = useSWR<{ adelantos: Adelanto[]; week_start: string; week_end: string }>(
+    adelantosKey,
+    // Advances subtract from the displayed "net" pay, so a failed fetch here
+    // must not be swallowed: treat a non-2xx response as an SWR error too
+    // (plain `fetch(...).then(r => r.json())` would otherwise resolve
+    // "successfully" with an error payload, and the page would silently
+    // keep showing gross pay as if it were net).
+    async (url: string) => {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`No se pudieron cargar los adelantos (status ${res.status})`);
+      return res.json();
+    },
+    {
+      dedupingInterval: 10 * 1000,
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+    },
+  );
+  const adelantos = adelantosData?.adelantos ?? [];
+  const adelantosPorEmpleado = totalAdelantosPorEmpleado(adelantos);
+  // True while the advances figure can't be trusted yet: still loading (first
+  // load, or every week navigation before the response lands) or outright
+  // failed. Either way, `adelantos` above is an empty placeholder, not a
+  // confirmed zero — net pay must be withheld rather than shown as gross.
+  const adelantosUnavailable = adelantosLoading || Boolean(adelantosError);
 
   useEffect(() => {
     if (!data) return;
@@ -214,18 +256,35 @@ export function PersonalClient() {
     ? allEmpleados.filter(e => e.nombre.toLowerCase().includes(searchQ.toLowerCase()) || e.puesto.toLowerCase().includes(searchQ.toLowerCase()))
     : allEmpleados;
 
-  // Separate weekly totals by currency
-  function weeklyTotalByCurrency(moneda: "CRC" | "USD"): number {
-    return empleados
-      .filter(emp => emp.moneda === moneda)
-      .reduce((sum, emp) => {
-        const valorTotal = weekDates.reduce((s, d) => s + (attendanceMap[`${emp.id}_${toYMD(d)}`] ?? 0), 0);
-        return sum + emp.salario * (valorTotal / 6);
-      }, 0);
+  function salarioSemanaDeEmpleado(emp: Empleado) {
+    const valorTotal = weekDates.reduce((s, d) => s + (attendanceMap[`${emp.id}_${toYMD(d)}`] ?? 0), 0);
+    return calcularSalarioSemana({
+      salarioBase: emp.salario,
+      moneda: emp.moneda,
+      valorTotalAsistencia: valorTotal,
+      adelantos: adelantosPorEmpleado[emp.id],
+    });
   }
 
-  const hasCRC = empleados.some(e => e.moneda === "CRC");
-  const hasUSD = empleados.some(e => e.moneda === "USD");
+  // Separate weekly totals by currency (net of advances, enforcing the
+  // currency rule — see calculos.ts). `null` while the advances fetch is
+  // still loading OR has failed: we deliberately do NOT fall back to gross
+  // pay in either case, since presenting that as "net" would hide a real
+  // payroll gap from the admin — whether it's a transient loading window or
+  // an outright error.
+  const totalesPorMoneda = adelantosUnavailable ? null : totalesNetosPorMoneda(empleados.map(salarioSemanaDeEmpleado));
+
+  // Which currency footer rows to render. Once advances have loaded, a
+  // currency can show up ONLY because of a stray advance (e.g. an employee's
+  // old ₡ advance after they switched to USD) — totalesPorMoneda reports
+  // that bucket even with zero current employees in it, and we must not
+  // gate the row on "does any employee currently use this currency". While
+  // loading/errored we don't have that information yet, so we fall back to
+  // the currencies employees are currently paid in (the row will show the
+  // "—" placeholder, not a wrong total).
+  const monedasAMostrar = totalesPorMoneda
+    ? MONEDAS.filter(m => totalesPorMoneda[m])
+    : MONEDAS.filter(m => empleados.some(e => e.moneda === m));
 
   return (
     <div className="space-y-4">
@@ -248,6 +307,27 @@ export function PersonalClient() {
           )}
         </div>
       </div>
+
+      {/* ── Advances load error/loading banner ── */}
+      {/* Persistent (not a toast that disappears): the net-pay column below is
+          unreliable while this is shown, so the admin must not miss it.
+          Error gets the amber "something's wrong, retry" treatment; a plain
+          loading window (first load / week navigation) gets a neutral,
+          non-alarming one with no retry button, since there's nothing to
+          retry yet. */}
+      {adelantosError ? (
+        <div className="card p-3 bg-amber-50 border border-amber-200 flex items-center gap-2 text-sm text-amber-800">
+          <AlertTriangle size={16} className="shrink-0" />
+          <span className="flex-1">{t("errorCargarAdelantos")}</span>
+          <button onClick={() => void mutateAdelantos()} className="btn-secondary text-xs px-2 py-1">
+            {tc("reintentar")}
+          </button>
+        </div>
+      ) : adelantosLoading ? (
+        <div className="card p-3 bg-gray-50 border border-gray-200 flex items-center gap-2 text-sm text-gray-500">
+          <span className="flex-1">{t("cargandoAdelantos")}</span>
+        </div>
+      ) : null}
 
       {/* ── Week navigation ── */}
       <div className="flex items-center justify-between">
@@ -281,9 +361,15 @@ export function PersonalClient() {
             ) : (
               empleados.map(emp => {
                 const valorTotal = weekDates.reduce((s, d) => s + (attendanceMap[`${emp.id}_${toYMD(d)}`] ?? 0), 0);
-                const salarioSemana = emp.salario * (valorTotal / 6);
-                const moneda = (emp.moneda ?? "CRC") as "CRC" | "USD";
+                const { neto: salarioNeto, moneda, negativo, adelantosOtraMoneda } = salarioSemanaDeEmpleado(emp);
                 const diasLabel = Number.isInteger(valorTotal) ? `${valorTotal}/6` : `${valorTotal}/6`;
+                const empAdelantos = adelantos.filter(a => a.personal_id === emp.id);
+                // True when this employee has an advance recorded in a currency other
+                // than their current one (e.g. an old ₡ advance after switching to $).
+                // It is never deducted from this week's pay — it's accounted for in
+                // that other currency's footer bucket instead — so the admin needs a
+                // visible pointer to where it went.
+                const tieneAdelantoOtraMoneda = MONEDAS.some(m => m !== moneda && adelantosOtraMoneda[m] !== 0);
                 return (
                   <tr key={emp.id} className="border-b border-gray-50 hover:bg-gray-50/50">
                     <td className="px-4 py-3">
@@ -328,11 +414,42 @@ export function PersonalClient() {
                         {diasLabel}
                       </span>
                     </td>
-                    <td className="text-right px-4 py-3 font-medium text-gray-900">
-                      {formatCurrency(salarioSemana, moneda)}
-                    </td>
+                    {adelantosUnavailable ? (
+                      <td className="text-right px-4 py-3 font-medium text-gray-400" title={adelantosError ? t("errorCargarAdelantos") : t("cargandoAdelantos")}>
+                        <span className="inline-flex items-center gap-1 justify-end">
+                          {adelantosError && <AlertTriangle size={12} />}
+                          {"—"}
+                        </span>
+                      </td>
+                    ) : (
+                      <td className={`text-right px-4 py-3 font-medium ${negativo ? "text-red-600" : "text-gray-900"}`}>
+                        <span className="inline-flex items-center gap-1 justify-end">
+                          {negativo && <AlertTriangle size={12} />}
+                          {formatCurrency(salarioNeto, moneda)}
+                        </span>
+                      </td>
+                    )}
                     <td className="px-2 py-3">
                       <div className="flex gap-1 justify-end">
+                        <button
+                          onClick={() => setAdelantosModal(emp)}
+                          title={tieneAdelantoOtraMoneda ? t("adelantoOtraMonedaTooltip") : t("verAdelantos")}
+                          className="relative p-1.5 text-gray-400 hover:text-amber-600 rounded"
+                        >
+                          <HandCoins size={13} />
+                          {empAdelantos.length > 0 && (
+                            <span className="absolute -top-1 -right-1 bg-amber-500 text-white text-[9px] font-bold rounded-full w-3.5 h-3.5 flex items-center justify-center leading-none">
+                              {empAdelantos.length}
+                            </span>
+                          )}
+                          {tieneAdelantoOtraMoneda && (
+                            <span
+                              className="absolute -bottom-0.5 -left-0.5 w-2 h-2 rounded-full bg-blue-500 ring-1 ring-white"
+                              aria-label={t("adelantoOtraMonedaTooltip")}
+                              role="img"
+                            />
+                          )}
+                        </button>
                         <button
                           onClick={() => setModal(emp)}
                           className="p-1.5 text-gray-400 hover:text-blue-600 rounded"
@@ -350,24 +467,32 @@ export function PersonalClient() {
           </tbody>
           {empleados.length > 0 && !loading && (
             <tfoot>
-              {hasCRC && (
-                <tr className="border-t border-gray-200 bg-gray-50">
-                  <td className="px-4 py-2 text-xs font-semibold text-gray-600" colSpan={8}>{t("totalCR")}</td>
-                  <td className="text-right px-4 py-2 text-sm font-bold text-gray-900">
-                    {formatCurrency(weeklyTotalByCurrency("CRC"), "CRC")}
-                  </td>
-                  <td />
-                </tr>
-              )}
-              {hasUSD && (
-                <tr className="border-t border-gray-100 bg-gray-50">
-                  <td className="px-4 py-2 text-xs font-semibold text-gray-600" colSpan={8}>{t("totalPA")}</td>
-                  <td className="text-right px-4 py-2 text-sm font-bold text-gray-900">
-                    {formatCurrency(weeklyTotalByCurrency("USD"), "USD")}
-                  </td>
-                  <td />
-                </tr>
-              )}
+              {monedasAMostrar.map((m, i) => {
+                const total = totalesPorMoneda?.[m];
+                return (
+                  <tr key={m} className={i === 0 ? "border-t border-gray-200 bg-gray-50" : "border-t border-gray-100 bg-gray-50"}>
+                    <td className="px-4 py-2 text-xs font-semibold text-gray-600" colSpan={8}>
+                      {m === "CRC" ? t("totalCR") : t("totalPA")}
+                      {/* A stray advance in this currency from an employee now paid in
+                          another one: cash already out the door, but not deducted
+                          from anyone's pay in THIS bucket (no FX rate) — call it out
+                          so the admin isn't left reconciling the gap themselves. */}
+                      {total && total.adelantosOtraMoneda > 0 && (
+                        <div className="text-[10px] font-normal text-amber-600 mt-0.5">
+                          <span>{t("adelantosOtraMonedaNota")}</span> {formatCurrency(total.adelantosOtraMoneda, m)}
+                        </div>
+                      )}
+                    </td>
+                    <td
+                      className={`text-right px-4 py-2 text-sm font-bold ${total ? (total.negativo ? "text-red-600" : "text-gray-900") : "text-gray-400"}`}
+                      title={total ? undefined : (adelantosError ? t("errorCargarAdelantos") : t("cargandoAdelantos"))}
+                    >
+                      {total ? formatCurrency(total.neto, m) : "—"}
+                    </td>
+                    <td />
+                  </tr>
+                );
+              })}
             </tfoot>
           )}
         </table>
@@ -387,6 +512,19 @@ export function PersonalClient() {
           initial={modal === "add" ? undefined : modal}
           onClose={() => setModal(null)}
           onSaved={handleSaved}
+        />
+      )}
+
+      {adelantosModal !== null && (
+        <AdelantosModal
+          empleado={adelantosModal}
+          adelantos={adelantos.filter(a => a.personal_id === adelantosModal.id)}
+          loadError={Boolean(adelantosError)}
+          loading={adelantosLoading}
+          weekStart={weekStartYMD}
+          weekEnd={weekEndYMD}
+          onClose={() => setAdelantosModal(null)}
+          onChanged={() => void mutateAdelantos()}
         />
       )}
     </div>

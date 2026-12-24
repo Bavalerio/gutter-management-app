@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import type { IdTipo } from "@/modules/clientes";
+import { useSavingAction } from "@/hooks/useSavingAction";
 
 export function NuevoClienteForm() {
   const t = useTranslations("clientes");
@@ -18,35 +20,47 @@ export function NuevoClienteForm() {
   const [idTipo,   setIdTipo]   = useState<IdTipo | "">("");
   const [idNumero, setIdNumero] = useState("");
   const [notas,    setNotas]    = useState("");
-  const [saving,   setSaving]   = useState(false);
+  const { saving, run } = useSavingAction();
+  // Kept true (never reset) once a successful save starts navigating away,
+  // so the button can't be re-enabled for a double-click during the route
+  // transition - the component unmounts shortly after anyway.
+  const [navigating, setNavigating] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!nombre.trim()) return;
-    setSaving(true);
 
-    const res = await fetch("/api/clientes", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        nombre: nombre.trim(),
-        telefono: telefono.trim() || undefined,
-        email:    email.trim()    || undefined,
-        pais,
-        id_tipo:   idTipo   || undefined,
-        id_numero: idNumero.trim() || undefined,
-        notas:     notas.trim()   || undefined,
-      }),
-    });
+    try {
+      const res = await run(() =>
+        fetch("/api/clientes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            nombre: nombre.trim(),
+            telefono: telefono.trim() || undefined,
+            email:    email.trim()    || undefined,
+            pais,
+            id_tipo:   idTipo   || undefined,
+            id_numero: idNumero.trim() || undefined,
+            notas:     notas.trim()   || undefined,
+          }),
+        })
+      );
 
-    setSaving(false);
-    if (res.ok) {
-      const data = await res.json();
-      toast.success(t("clienteGuardado"));
-      router.push(`/clientes/${data.id}`);
-    } else {
-      const j = await res.json();
-      toast.error(j.error ?? t("errorGuardar"));
+      if (res.ok) {
+        // Set before the `res.json()` await below so the button stays
+        // disabled through that gap instead of re-enabling between `run()`
+        // resolving (saving -> false) and the navigation actually starting.
+        setNavigating(true);
+        const data = await res.json();
+        toast.success(t("clienteGuardado"));
+        router.push(`/clientes/${data.id}`);
+      } else {
+        const j = await res.json();
+        toast.error(j.error ?? t("errorGuardar"));
+      }
+    } catch {
+      toast.error(t("errorGuardar"));
     }
   }
 
@@ -128,11 +142,12 @@ export function NuevoClienteForm() {
         </div>
 
         <div className="flex gap-3 pt-2">
-          <button type="button" onClick={() => router.back()} className="btn-secondary flex-1">
+          <button type="button" onClick={() => router.back()} className="btn-secondary flex-1" disabled={saving || navigating}>
             {tc("cancelar")}
           </button>
-          <button type="submit" className="btn-primary flex-1" disabled={saving}>
-            {saving ? tc("guardando") : tc("guardar")}
+          <button type="submit" className="btn-primary flex-1 inline-flex items-center justify-center gap-2" disabled={saving || navigating}>
+            {(saving || navigating) && <Loader2 size={16} className="animate-spin" />}
+            {saving || navigating ? tc("guardando") : tc("guardar")}
           </button>
         </div>
       </form>
