@@ -3,6 +3,9 @@ import { db, schema } from "@/db";
 import { eq, and, gte, lte, asc } from "drizzle-orm";
 import ExcelJS from "exceljs";
 import nodemailer from "nodemailer";
+import { calcularNominaSemana } from "@/modules/personal/calculos";
+import { resumenReporteSemanal } from "@/modules/personal/reporte-semanal";
+import { fetchAdelantosSemana } from "@/modules/personal";
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
 
@@ -122,7 +125,7 @@ export async function GET(req: NextRequest) {
   const week = getPreviousWeek(weekOverride);
 
   // ── Fetch data ──
-  const [ventas, empleados, asistenciaRows] = await Promise.all([
+  const [ventas, empleados, asistenciaRows, adelantos] = await Promise.all([
     db.select()
       .from(schema.ventas)
       .where(and(
@@ -143,6 +146,9 @@ export async function GET(req: NextRequest) {
         gte(schema.asistencia.fecha, week.start),
         lte(schema.asistencia.fecha, week.end),
       )),
+
+    // All employees' advances in the week; calcularNominaSemana only uses the listed ones.
+    fetchAdelantosSemana(undefined, week.start, week.end),
   ]);
 
   const attMap: Record<string, number> = {};
@@ -168,25 +174,42 @@ export async function GET(req: NextRequest) {
     else totalVentasCRC += t;
   });
 
-  // ── Aggregate payroll (split by currency) ──
+  // ── Aggregate payroll (split by currency, net of salary advances) ──
+  // Same calculation as the Personal page (calculos.ts): gross prorated by
+  // attendance minus same-currency advances dated in the week; advances in
+  // another currency are charged to their own currency bucket.
+  const diasDe = (personalId: string) =>
+    weekDays.reduce((sum, d) => sum + (attMap[`${personalId}_${d}`] ?? 0), 0);
+  const nomina = calcularNominaSemana(
+    empleados.map(e => ({ id: e.id, salario: Number(e.salario), moneda: e.moneda ?? "CRC" })),
+    diasDe,
+    adelantos,
+  );
+  // Report figures (cost = net owed + advances paid; balance = sales − cost) come
+  // from a pure, unit-tested function; this route only formats them.
+  const resumen = resumenReporteSemanal(nomina.totales, { CRC: totalVentasCRC, USD: totalVentasUSD });
+  const tCRC = nomina.totales.CRC; // presence/flags for the sheet's total rows
+  const tUSD = nomina.totales.USD;
+  const netoCRC      = resumen.CRC.neto,      netoUSD      = resumen.USD.neto;
+  const adelantosCRC = resumen.CRC.adelantos, adelantosUSD = resumen.USD.adelantos;
+  const totalSalariosCRC = resumen.CRC.costoPlanilla; // costo de planilla CRC (netos + adelantos)
+  const totalSalariosUSD = resumen.USD.costoPlanilla; // costo de planilla USD (netos + adelantos)
+
   interface EmpDetalle {
     id: string; nombre: string; puesto: string;
     pais: string; moneda: string;
-    salario_base: number; dias: number; pagado: number;
+    salario_base: number; dias: number;
+    bruto: number; adelantos: number;
+    /** Net pay (bruto − same-currency advances). Kept as `pagado` for stored-report compatibility. */
+    pagado: number;
   }
-  let totalSalariosCRC = 0, totalSalariosUSD = 0;
   const empleadosDetalle: EmpDetalle[] = empleados.map(emp => {
-    const salario = Number(emp.salario);
-    const moneda = emp.moneda ?? "CRC";
-    const valores = weekDays.map(d => attMap[`${emp.id}_${d}`] ?? 0);
-    const dias = valores.reduce((sum, v) => sum + v, 0);
-    const pagado = salario * (dias / 6);
-    if (moneda === "USD") totalSalariosUSD += pagado;
-    else totalSalariosCRC += pagado;
+    const s = nomina.porEmpleado[emp.id];
     return {
       id: emp.id, nombre: emp.nombre, puesto: emp.puesto,
-      pais: emp.pais ?? "CR", moneda,
-      salario_base: salario, dias, pagado,
+      pais: emp.pais ?? "CR", moneda: s.moneda,
+      salario_base: Number(emp.salario), dias: diasDe(emp.id),
+      bruto: s.bruto, adelantos: s.adelantos, pagado: s.neto,
     };
   });
 
@@ -247,13 +270,14 @@ export async function GET(req: NextRequest) {
     { key: "d1", width: 14 }, { key: "d2", width: 14 },
     { key: "d3", width: 14 }, { key: "d4", width: 14 },
     { key: "d5", width: 14 }, { key: "d6", width: 14 },
-    { key: "dias",    width: 10 }, { key: "salario", width: 18 },
+    { key: "dias",    width: 10 }, { key: "adelantos", width: 16 },
+    { key: "salario", width: 18 },
   ];
   styleHeader(wsP.addRow([
     "Empleado", "Puesto", "País",
     dayLabels[0], dayLabels[1], dayLabels[2],
     dayLabels[3], dayLabels[4], dayLabels[5],
-    "Días", "Salario pagado",
+    "Días", "Adelantos", "Salario pagado (neto)",
   ]), GREEN);
 
   empleadosDetalle.forEach((emp, i) => {
@@ -264,6 +288,7 @@ export async function GET(req: NextRequest) {
       emp.nombre, emp.puesto, emp.pais,
       ...valores.map(v => v === 1 ? "✓" : v === 0.5 ? "½" : "—"),
       diasLabel,
+      emp.adelantos,
       emp.pagado,
     ]);
     styleDataRow(row, i % 2 === 0);
@@ -276,24 +301,41 @@ export async function GET(req: NextRequest) {
     });
     row.getCell(3).alignment  = { horizontal: "center" };
     row.getCell(10).alignment = { horizontal: "center" };
-    row.getCell(11).numFmt    = isCRC ? "₡#,##0.00" : "$#,##0.00";
-    row.getCell(11).alignment = { horizontal: "right" };
+    for (const c of [11, 12]) {
+      row.getCell(c).numFmt    = isCRC ? "₡#,##0.00" : "$#,##0.00";
+      row.getCell(c).alignment = { horizontal: "right" };
+    }
+    if (emp.pagado < 0) row.getCell(12).font = { bold: true, color: { argb: "FFDC2626" } };
   });
 
-  if (totalSalariosCRC > 0) {
-    const r = wsP.addRow(["", "TOTAL CR (₡)", "", "", "", "", "", "", "", "", totalSalariosCRC]);
+  // Totals per currency bucket: col 11 = all advances in that currency, col 12 = net still owed.
+  // A bucket can exist with no employees (an advance recorded before the employee changed currency).
+  const notaOtraMoneda = (monto: number, simbolo: string) => {
+    const r = wsP.addRow(["", `Incluye ${simbolo}${monto.toLocaleString("es-CR", { minimumFractionDigits: 2 })} en adelantos de empleados que ahora cobran en otra moneda`]);
+    r.getCell(2).font = { italic: true, size: 9, color: { argb: "FF6B7280" } };
+  };
+  if (tCRC) {
+    const r = wsP.addRow(["", "TOTAL CR (₡)", "", "", "", "", "", "", "", "", adelantosCRC, netoCRC]);
     styleTotalRow(r);
-    r.getCell(11).numFmt = "₡#,##0.00";
-    r.getCell(11).alignment = { horizontal: "right" };
+    for (const c of [11, 12]) {
+      r.getCell(c).numFmt = "₡#,##0.00";
+      r.getCell(c).alignment = { horizontal: "right" };
+    }
+    if (tCRC.negativo) r.getCell(12).font = { bold: true, color: { argb: "FFDC2626" } };
     r.getCell(2).font = { bold: true };
   }
-  if (totalSalariosUSD > 0) {
-    const r = wsP.addRow(["", "TOTAL PA ($)", "", "", "", "", "", "", "", "", totalSalariosUSD]);
+  if (tCRC && tCRC.adelantosOtraMoneda > 0) notaOtraMoneda(tCRC.adelantosOtraMoneda, "₡");
+  if (tUSD) {
+    const r = wsP.addRow(["", "TOTAL PA ($)", "", "", "", "", "", "", "", "", adelantosUSD, netoUSD]);
     styleTotalRow(r);
-    r.getCell(11).numFmt = "$#,##0.00";
-    r.getCell(11).alignment = { horizontal: "right" };
+    for (const c of [11, 12]) {
+      r.getCell(c).numFmt = "$#,##0.00";
+      r.getCell(c).alignment = { horizontal: "right" };
+    }
+    if (tUSD.negativo) r.getCell(12).font = { bold: true, color: { argb: "FFDC2626" } };
     r.getCell(2).font = { bold: true };
   }
+  if (tUSD && tUSD.adelantosOtraMoneda > 0) notaOtraMoneda(tUSD.adelantosOtraMoneda, "$");
 
   // HOJA 3: Resumen
   const wsR = wb.addWorksheet("Resumen");
@@ -317,15 +359,24 @@ export async function GET(req: NextRequest) {
   addKV("Ingresos USD",             totalVentasUSD,      "$#,##0.00");
   wsR.addRow([]);
   addKV("Empleados activos",        empleados.length,    "#,##0");
-  addKV("Salarios pagados — CR (₡)", totalSalariosCRC,   "₡#,##0.00");
-  addKV("Salarios pagados — PA ($)", totalSalariosUSD,   "$#,##0.00");
+  // Neto por pagar + adelantos pagados = costo de planilla (the advances are real cash out).
+  addKV("Salarios netos por pagar — CR (₡)",   netoCRC,          "₡#,##0.00");
+  addKV("Adelantos de salario pagados — CR (₡)", adelantosCRC,   "₡#,##0.00");
+  addKV("Costo de planilla — CR (₡)",          totalSalariosCRC, "₡#,##0.00").getCell(1).font = { bold: true };
+  addKV("Salarios netos por pagar — PA ($)",   netoUSD,          "$#,##0.00");
+  addKV("Adelantos de salario pagados — PA ($)", adelantosUSD,   "$#,##0.00");
+  addKV("Costo de planilla — PA ($)",          totalSalariosUSD, "$#,##0.00").getCell(1).font = { bold: true };
   wsR.addRow([]);
-  const balanceCRC = totalVentasCRC - totalSalariosCRC;
-  const balRow = addKV("Balance neto CRC (ventas − salarios)", balanceCRC, "₡#,##0.00");
+  const balanceCRC = resumen.CRC.balance;
+  const balanceUSD = resumen.USD.balance;
+  const balRow = addKV("Balance neto CRC (ventas − costo de planilla)", balanceCRC, "₡#,##0.00");
   balRow.getCell(2).font = { bold: true, color: { argb: balanceCRC >= 0 ? "FF166534" : "FFDC2626" } };
+  const balRowUSD = addKV("Balance neto USD (ventas − costo de planilla)", balanceUSD, "$#,##0.00");
+  balRowUSD.getCell(2).font = { bold: true, color: { argb: balanceUSD >= 0 ? "FF166534" : "FFDC2626" } };
   wsR.addRow([]);
   addKV("Generado el", new Date().toLocaleString("es-CR"));
 
+  const fmtMonto = (n: number) => n.toLocaleString("es-CR", { minimumFractionDigits: 2 });
   const buffer = Buffer.from(await wb.xlsx.writeBuffer());
   const filename = `reporte-semana-${week.start}.xlsx`;
 
@@ -351,10 +402,19 @@ export async function GET(req: NextRequest) {
           <tr><td style="padding:6px 0;color:#374151;">Ingresos USD</td>
               <td style="text-align:right;font-weight:600;">$ ${totalVentasUSD.toLocaleString("es-CR", { minimumFractionDigits: 2 })}</td></tr>
           <tr style="border-top:1px solid #E5E7EB;">
-              <td style="padding:6px 0;color:#374151;">Salarios pagados CR (₡)</td>
-              <td style="text-align:right;font-weight:600;">₡ ${totalSalariosCRC.toLocaleString("es-CR", { minimumFractionDigits: 2 })}</td></tr>
-          <tr><td style="padding:6px 0;color:#374151;">Salarios pagados PA ($)</td>
-              <td style="text-align:right;font-weight:600;">$ ${totalSalariosUSD.toLocaleString("es-CR", { minimumFractionDigits: 2 })}</td></tr>
+              <td style="padding:6px 0;color:#374151;">Salarios netos por pagar CR (₡)</td>
+              <td style="text-align:right;font-weight:600;">₡ ${fmtMonto(netoCRC)}</td></tr>
+          <tr><td style="padding:6px 0;color:#374151;">Adelantos pagados CR (₡)</td>
+              <td style="text-align:right;font-weight:600;">₡ ${fmtMonto(adelantosCRC)}</td></tr>
+          <tr><td style="padding:6px 0;color:#374151;"><strong>Costo de planilla CR (₡)</strong></td>
+              <td style="text-align:right;font-weight:700;">₡ ${fmtMonto(totalSalariosCRC)}</td></tr>
+          <tr style="border-top:1px solid #E5E7EB;">
+              <td style="padding:6px 0;color:#374151;">Salarios netos por pagar PA ($)</td>
+              <td style="text-align:right;font-weight:600;">$ ${fmtMonto(netoUSD)}</td></tr>
+          <tr><td style="padding:6px 0;color:#374151;">Adelantos pagados PA ($)</td>
+              <td style="text-align:right;font-weight:600;">$ ${fmtMonto(adelantosUSD)}</td></tr>
+          <tr><td style="padding:6px 0;color:#374151;"><strong>Costo de planilla PA ($)</strong></td>
+              <td style="text-align:right;font-weight:700;">$ ${fmtMonto(totalSalariosUSD)}</td></tr>
         </table>
         <hr style="border:none;border-top:1px solid #E5E7EB;margin:16px 0;">
         <p style="font-size:12px;color:#9CA3AF;">Adjunto el archivo Excel con detalle completo.</p>
@@ -377,6 +437,7 @@ export async function GET(req: NextRequest) {
         total_salarios_usd: String(totalSalariosUSD),
         detalle: {
           empleados: empleadosDetalle,
+          totales_planilla: nomina.totales,
           ventas: ventas.map(v => ({
             factura: v.numero_factura,
             fecha:   v.fecha,
@@ -398,6 +459,7 @@ export async function GET(req: NextRequest) {
           total_salarios_usd: String(totalSalariosUSD),
           detalle: {
             empleados: empleadosDetalle,
+            totales_planilla: nomina.totales,
             ventas: ventas.map(v => ({
               factura: v.numero_factura,
               fecha:   v.fecha,
@@ -417,8 +479,14 @@ export async function GET(req: NextRequest) {
     ok: true,
     week: week.label,
     ventas: ventas.length,
-    salarios_crc: totalSalariosCRC,
+    salarios_crc: totalSalariosCRC, // costo de planilla (netos + adelantos)
     salarios_usd: totalSalariosUSD,
+    salarios_netos_crc: netoCRC,
+    salarios_netos_usd: netoUSD,
+    adelantos_crc: adelantosCRC,
+    adelantos_usd: adelantosUSD,
+    balance_crc: balanceCRC,
+    balance_usd: balanceUSD,
     enviado_a: recipients,
   });
 }
