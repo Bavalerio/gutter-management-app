@@ -2,13 +2,14 @@
 
 import { useState, useRef, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2, Search, X } from "lucide-react";
+import { Loader2, Plus, Trash2, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { formatCurrency, cn } from "@/lib/utils";
 import type { InventoryItem, InventoryItemType } from "@/modules/inventory";
 import type { CreateVentaItemInput, Moneda, Pais, VentaTipo } from "@/modules/sales";
 import type { Cliente } from "@/modules/clientes";
+import { useSavingAction } from "@/hooks/useSavingAction";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -149,7 +150,8 @@ export function NuevaVentaForm({ items: inventoryItems }: Props) {
   const t = useTranslations("ventas");
   const tc = useTranslations("common");
   const ti = useTranslations("inventario");
-  const [saving, setSaving] = useState(false);
+  const { saving, run } = useSavingAction();
+  const [navigating, setNavigating] = useState(false);
   const [clienteId, setClienteId] = useState("");
   const [cliente, setCliente] = useState("");
   const [tel, setTel] = useState("");
@@ -229,7 +231,6 @@ export function NuevaVentaForm({ items: inventoryItems }: Props) {
       }
     }
 
-    setSaving(true);
     const body = {
       cliente_id: clienteId || undefined,
       cliente_nombre: cliente || undefined,
@@ -249,20 +250,26 @@ export function NuevaVentaForm({ items: inventoryItems }: Props) {
       })),
     };
 
-    const res = await fetch("/api/sales", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    try {
+      const res = await run(() =>
+        fetch("/api/sales", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+      );
 
-    setSaving(false);
-    if (res.ok) {
-      toast.success(t("ventaRegistrada"));
-      router.push("/ventas");
-      router.refresh();
-    } else {
-      const j = await res.json();
-      toast.error(j.error ?? t("errorGuardarVenta"));
+      if (res.ok) {
+        toast.success(t("ventaRegistrada"));
+        setNavigating(true);
+        router.push("/ventas");
+        router.refresh();
+      } else {
+        const j = await res.json();
+        toast.error(j.error ?? t("errorGuardarVenta"));
+      }
+    } catch {
+      toast.error(t("errorGuardarVenta"));
     }
   }
 
@@ -472,9 +479,10 @@ export function NuevaVentaForm({ items: inventoryItems }: Props) {
       </div>
 
       <div className="flex gap-3">
-        <button type="button" onClick={() => router.back()} className="btn-secondary flex-1">{tc("cancelar")}</button>
-        <button type="submit" className="btn-primary flex-1" disabled={saving}>
-          {saving ? tc("guardando") : t("registrarVenta")}
+        <button type="button" onClick={() => router.back()} className="btn-secondary flex-1" disabled={saving || navigating}>{tc("cancelar")}</button>
+        <button type="submit" className="btn-primary flex-1 inline-flex items-center justify-center gap-2" disabled={saving || navigating}>
+          {(saving || navigating) && <Loader2 size={16} className="animate-spin" />}
+          {saving || navigating ? tc("guardando") : t("registrarVenta")}
         </button>
       </div>
     </form>

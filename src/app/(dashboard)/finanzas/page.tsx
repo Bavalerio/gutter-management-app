@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic";
 
+import { redirect } from "next/navigation";
 import { getTransactions, getFinanceSummary } from "@/modules/finance";
 import type { FinanceFilters } from "@/modules/finance";
 import { getCurrentUser } from "@/modules/auth";
@@ -19,6 +20,10 @@ interface Props {
 }
 
 export default async function FinanzasPage({ searchParams }: Props) {
+  // Server-side gate (the nav link alone does not protect the ledger data).
+  const user = await getCurrentUser();
+  if (user.role !== "admin") redirect("/inventario");
+
   const sp = await searchParams;
   const t = await getTranslations("finanzas");
 
@@ -30,10 +35,9 @@ export default async function FinanzasPage({ searchParams }: Props) {
     q:      sp.q    || undefined,
   };
 
-  const [transactions, summary, user] = await Promise.all([
+  const [transactions, summary] = await Promise.all([
     getTransactions(filters),
     getFinanceSummary(),
-    getCurrentUser(),
   ]);
 
   return (

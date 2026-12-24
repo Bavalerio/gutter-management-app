@@ -1,5 +1,5 @@
 import {
-  pgTable, text, integer, numeric, boolean, timestamp, date, uuid, pgView, jsonb,
+  pgTable, text, integer, numeric, boolean, timestamp, date, uuid, pgView, jsonb, index, uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
 
@@ -101,9 +101,13 @@ export const finanzas = pgTable("finanzas", {
   moneda:      text("moneda").notNull().default("CRC"),
   pais:        text("pais").notNull().default("CR"),
   venta_id:    uuid("venta_id").references(() => ventas.id, { onDelete: "set null" }),
+  adelanto_id: uuid("adelanto_id").references(() => adelantosSalario.id, { onDelete: "cascade" }),
   created_by:  text("created_by").references(() => profiles.id, { onDelete: "set null" }),
   created_at:  timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, t => [
+  // One ledger row per salary advance; also indexes the cascading FK (migration 20261224204439_adelantos_salario)
+  uniqueIndex("finanzas_adelanto_id_key").on(t.adelanto_id),
+]);
 
 // ── Personal ──────────────────────────────────────────────────────────────────
 export const personal = pgTable("personal", {
@@ -129,6 +133,20 @@ export const asistencia = pgTable("asistencia", {
   created_by:  text("created_by").references(() => profiles.id, { onDelete: "set null" }),
   created_at:  timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const adelantosSalario = pgTable("adelantos_salario", {
+  id:          uuid("id").primaryKey().defaultRandom(),
+  personal_id: uuid("personal_id").notNull().references(() => personal.id, { onDelete: "cascade" }),
+  monto:       numeric("monto", { precision: 12, scale: 2 }).notNull(),
+  moneda:      text("moneda").notNull().default("CRC"),
+  pais:        text("pais").notNull().default("CR"),
+  fecha:       date("fecha").notNull().default(sql`CURRENT_DATE`),
+  nota:        text("nota"),
+  created_by:  text("created_by").references(() => profiles.id, { onDelete: "set null" }),
+  created_at:  timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [
+  index("adelantos_salario_personal_fecha_idx").on(t.personal_id, t.fecha),
+]);
 
 // ── Audit log ─────────────────────────────────────────────────────────────────
 export const ventaAuditLog = pgTable("venta_audit_log", {

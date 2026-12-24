@@ -1,8 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
+import { useSavingAction } from "@/hooks/useSavingAction";
 
 interface Profile {
   id: string;
@@ -17,7 +19,11 @@ export function UsuariosClient({ currentUserId }: { currentUserId: string }) {
   const tc = useTranslations("common");
   const [users, setUsers] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState<string | null>(null);
+  // Tracks every row currently saving, not just the last one - two rows can
+  // be mid-save independently, and one finishing must not clear the other's
+  // disabled/spinner state.
+  const [savingUserIds, setSavingUserIds] = useState<Set<string>>(new Set());
+  const { run } = useSavingAction();
 
   useEffect(() => {
     fetch("/api/auth/users")
@@ -27,19 +33,28 @@ export function UsuariosClient({ currentUserId }: { currentUserId: string }) {
   }, []);
 
   async function changeRole(userId: string, role: "admin" | "member") {
-    setSaving(userId);
-    const res = await fetch("/api/auth/users", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId, role }),
-    });
-    setSaving(null);
-    if (res.ok) {
-      setUsers(u => u.map(p => p.id === userId ? { ...p, role } : p));
-      toast.success(t("rolActualizado"));
-    } else {
-      const j = await res.json();
-      toast.error(j.error ?? "Error al actualizar");
+    setSavingUserIds(prev => new Set(prev).add(userId));
+    try {
+      const res = await run(() =>
+        fetch("/api/auth/users", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userId, role }),
+        })
+      );
+      if (res.ok) {
+        setUsers(u => u.map(p => p.id === userId ? { ...p, role } : p));
+        toast.success(t("rolActualizado"));
+      } else {
+        const j = await res.json();
+        toast.error(j.error ?? "Error al actualizar");
+      }
+    } finally {
+      setSavingUserIds(prev => {
+        const next = new Set(prev);
+        next.delete(userId);
+        return next;
+      });
     }
   }
 
@@ -84,15 +99,18 @@ export function UsuariosClient({ currentUserId }: { currentUserId: string }) {
                 </td>
                 <td className="px-4 py-3 text-right">
                   {u.id !== currentUserId && (
-                    <select
-                      className="input text-xs py-1 h-7 px-2"
-                      value={u.role}
-                      disabled={saving === u.id}
-                      onChange={e => changeRole(u.id, e.target.value as "admin" | "member")}
-                    >
-                      <option value="member">{t("roles.member")}</option>
-                      <option value="admin">{t("roles.admin")}</option>
-                    </select>
+                    <span className="inline-flex items-center gap-2">
+                      {savingUserIds.has(u.id) && <Loader2 size={14} className="animate-spin text-gray-400" />}
+                      <select
+                        className="input text-xs py-1 h-7 px-2"
+                        value={u.role}
+                        disabled={savingUserIds.has(u.id)}
+                        onChange={e => changeRole(u.id, e.target.value as "admin" | "member")}
+                      >
+                        <option value="member">{t("roles.member")}</option>
+                        <option value="admin">{t("roles.admin")}</option>
+                      </select>
+                    </span>
                   )}
                 </td>
               </tr>

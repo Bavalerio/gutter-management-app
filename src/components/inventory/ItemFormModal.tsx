@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { X } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import type { InventoryItemType } from "@/modules/inventory";
+import { useSavingAction } from "@/hooks/useSavingAction";
 
 // ── Schemas ──────────────────────────────────────────────────────────────────
 
@@ -94,7 +94,7 @@ interface Props {
 export function ItemFormModal({ type, typeLabel, initialData, onClose, onSaved }: Props) {
   const t = useTranslations("inventario");
   const tc = useTranslations("common");
-  const [saving, setSaving] = useState(false);
+  const { saving, run } = useSavingAction();
   const isEditing = !!initialData?.id;
 
   const { register, handleSubmit, formState: { errors } } = useForm({
@@ -103,23 +103,27 @@ export function ItemFormModal({ type, typeLabel, initialData, onClose, onSaved }
   });
 
   async function onSubmit(data: Record<string, unknown>) {
-    setSaving(true);
     const method = isEditing ? "PUT" : "POST";
     const body = isEditing ? { type, id: initialData?.id, data } : { type, data };
 
-    const res = await fetch("/api/inventory", {
-      method,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    try {
+      const res = await run(() =>
+        fetch("/api/inventory", {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+      );
 
-    setSaving(false);
-    if (res.ok) {
-      toast.success(`${typeLabel} ${isEditing ? t("actualizado") : t("creado")}`);
-      onSaved();
-    } else {
-      const j = await res.json();
-      toast.error(j.error ?? tc("guardando"));
+      if (res.ok) {
+        toast.success(`${typeLabel} ${isEditing ? t("actualizado") : t("creado")}`);
+        onSaved();
+      } else {
+        const j = await res.json();
+        toast.error(j.error ?? tc("errorGuardar"));
+      }
+    } catch {
+      toast.error(tc("errorGuardar"));
     }
   }
 
@@ -160,7 +164,7 @@ export function ItemFormModal({ type, typeLabel, initialData, onClose, onSaved }
           <h2 className="font-semibold text-gray-900">
             {isEditing ? t("editarItem", { tipo: typeLabel }) : t("agregarItem", { tipo: typeLabel })}
           </h2>
-          <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600"><X size={18} /></button>
+          <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600" disabled={saving}><X size={18} /></button>
         </div>
 
         <form onSubmit={handleSubmit(onSubmit as Parameters<typeof handleSubmit>[0])} className="space-y-4">
@@ -377,8 +381,9 @@ export function ItemFormModal({ type, typeLabel, initialData, onClose, onSaved }
           </div>
 
           <div className="flex gap-2 pt-2">
-            <button type="button" onClick={onClose} className="btn-secondary flex-1">{tc("cancelar")}</button>
-            <button type="submit" className="btn-primary flex-1" disabled={saving}>
+            <button type="button" onClick={onClose} className="btn-secondary flex-1" disabled={saving}>{tc("cancelar")}</button>
+            <button type="submit" className="btn-primary flex-1 inline-flex items-center justify-center gap-2" disabled={saving}>
+              {saving && <Loader2 size={16} className="animate-spin" />}
               {saving ? tc("guardando") : tc("guardar")}
             </button>
           </div>

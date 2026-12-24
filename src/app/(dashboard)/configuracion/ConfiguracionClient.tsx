@@ -2,29 +2,34 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Users } from "lucide-react";
+import { Loader2, Users } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import type { UserProfile } from "@/modules/auth";
+import { useSavingAction } from "@/hooks/useSavingAction";
 
 export function ConfiguracionClient({ user }: { user: UserProfile }) {
   const t = useTranslations("configuracion");
   const tc = useTranslations("common");
   const [fullName, setFullName]       = useState(user.full_name ?? "");
   const [paisDefault, setPaisDefault] = useState(user.pais_default);
-  const [saving, setSaving]           = useState(false);
+  const { saving, run } = useSavingAction();
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    setSaving(true);
-    const res = await fetch("/api/auth/profile", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ full_name: fullName, pais_default: paisDefault }),
-    });
-    setSaving(false);
-    if (res.ok) toast.success("Perfil actualizado");
-    else toast.error("Error al guardar el perfil");
+    try {
+      const res = await run(() =>
+        fetch("/api/auth/profile", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ full_name: fullName, pais_default: paisDefault }),
+        })
+      );
+      if (res.ok) toast.success("Perfil actualizado");
+      else toast.error("Error al guardar el perfil");
+    } catch {
+      toast.error("Error al guardar el perfil");
+    }
   }
 
   return (
@@ -59,7 +64,8 @@ export function ConfiguracionClient({ user }: { user: UserProfile }) {
               <option value="PA">{tc("panama")} ($ USD)</option>
             </select>
           </div>
-          <button type="submit" className="btn-primary w-full" disabled={saving}>
+          <button type="submit" className="btn-primary w-full inline-flex items-center justify-center gap-2" disabled={saving}>
+            {saving && <Loader2 size={16} className="animate-spin" />}
             {saving ? tc("guardando") : t("guardarPerfil")}
           </button>
         </form>

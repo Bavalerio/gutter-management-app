@@ -34,7 +34,14 @@ describe("GET /api/finance", () => {
     expect(res.status).toBe(401);
   });
 
-  it("returns 200 with transactions when authenticated", async () => {
+  it("returns 403 for members (finance data is admin-only, like the Finanzas page)", async () => {
+    mockRequireAuth.mockResolvedValue({ id: "u2", role: "member" });
+    const res = await GET();
+    expect(res.status).toBe(403);
+    expect(mockGetTransactions).not.toHaveBeenCalled();
+  });
+
+  it("returns 200 with transactions for admin", async () => {
     mockRequireAuth.mockResolvedValue({ id: "u1", role: "admin" });
     mockGetTransactions.mockResolvedValue([{ id: "t1", monto: 100 }]);
     const res = await GET();
@@ -44,7 +51,7 @@ describe("GET /api/finance", () => {
   });
 
   it("returns 500 when getTransactions throws", async () => {
-    mockRequireAuth.mockResolvedValue({ id: "u1", role: "member" });
+    mockRequireAuth.mockResolvedValue({ id: "u1", role: "admin" });
     mockGetTransactions.mockRejectedValue(new Error("DB error"));
     const res = await GET();
     expect(res.status).toBe(500);
