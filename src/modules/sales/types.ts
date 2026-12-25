@@ -38,6 +38,8 @@ export interface Venta {
 
 export interface AddVentaItemInput {
   item_type: string;
+  /** Inventory row; required for material line types, ignored for services. */
+  item_id?: string;
   descripcion: string;
   cantidad: number;
   precio_unitario: number;
