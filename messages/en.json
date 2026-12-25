@@ -12,7 +12,8 @@
     "mas": "More",
     "idioma": "Language",
     "app-name": "DS Valerio",
-    "app-paragraph": "Industrial control system businesses"
+    "app-paragraph": "Industrial control system businesses",
+    "tema": "Theme"
   },
   "common": {
     "guardar": "Save",
@@ -400,5 +401,11 @@
       "admin": "Admin",
       "member": "Member"
     }
+  },
+  "tema": {
+    "titulo": "Theme",
+    "claro": "Light",
+    "oscuro": "Dark",
+    "sistema": "Automatic (system)"
   }
 }
