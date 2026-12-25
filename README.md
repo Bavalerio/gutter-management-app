@@ -130,6 +130,7 @@ Defined in `vercel.json` and protected by `CRON_SECRET`:
 ## CI/CD
 
 - **CI** (`.github/workflows/ci.yml`): lint, typecheck, tests and build on every pull request and on pushes to `main` / `develop`, plus a non-blocking production dependency audit.
+- **Manual runs** (Actions tab, "Run workflow"): `Supabase keepalive` pings the keep-alive endpoint, and `Weekly report (manual run)` generates and emails the weekly report on demand (optionally for a given Monday). The latter sends the real email.
 - **Deploys**: Vercel builds previews for branches and deploys `main` to production.
 - Required GitHub Actions secrets: `CRON_SECRET`, `APP_URL`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`.
 
