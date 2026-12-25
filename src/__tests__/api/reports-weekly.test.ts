@@ -17,6 +17,7 @@ const { state, fakeDb, mockFetchAdelantos } = vi.hoisted(() => {
     rows: new Map<unknown, unknown[]>(),
     upserts: [] as Array<{ table: unknown; values: Record<string, unknown>; set: Record<string, unknown> }>,
     mails: [] as unknown[],
+    mailError: null as Error | null,
   };
   const query = (table: unknown) => {
     const q = {
@@ -43,7 +44,7 @@ const { state, fakeDb, mockFetchAdelantos } = vi.hoisted(() => {
 vi.mock("@/db", async () => ({ db: fakeDb, schema: await vi.importActual("@/db/schema") }));
 vi.mock("@/modules/personal", () => ({ fetchAdelantosSemana: mockFetchAdelantos }));
 vi.mock("nodemailer", () => ({
-  default: { createTransport: () => ({ sendMail: async (m: unknown) => { state.mails.push(m); } }) },
+  default: { createTransport: () => ({ sendMail: async (m: unknown) => { if (state.mailError) throw state.mailError; state.mails.push(m); } }) },
 }));
 
 import * as schema from "@/db/schema";
@@ -96,6 +97,7 @@ describe("GET /api/reports/weekly", () => {
     state.rows.clear();
     state.upserts.length = 0;
     state.mails.length = 0;
+    state.mailError = null;
     mockFetchAdelantos.mockReset();
   });
 
@@ -112,6 +114,14 @@ describe("GET /api/reports/weekly", () => {
       from: "Reportes Control Industrial <sender@example.com>",
       to: ["a@example.com", "b@example.com"],
     });
+  });
+
+  it("returns a JSON error (502) when the email cannot be sent, instead of an empty 500", async () => {
+    seed({ ventas: [], personal: [], asistencia: [], adelantos: [] });
+    state.mailError = new Error("Invalid login: 535 Username and Password not accepted");
+    const res = await GET(new NextRequest(`http://localhost/api/reports/weekly?week=${WEEK}`, { headers: { authorization: `Bearer ${SECRET}` } }));
+    expect(res.status).toBe(502);
+    expect(await res.json()).toMatchObject({ ok: false, stage: "email", error: expect.stringContaining("Invalid login") });
   });
 
   it.each(["GMAIL_FROM", "GMAIL_APP_PASSWORD", "REPORT_RECIPIENTS"])("fails fast naming %s when it is not configured", async name => {
