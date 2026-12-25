@@ -41,7 +41,9 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: public.ecr.aws/supabase/postgres:17.12.0.012
+        # GHCR instead of public.ecr.aws: ECR Public throttles anonymous pulls ("Data limit exceeded"),
+        # which made this job fail on the first attempt and pass on re-run.
+        image: ghcr.io/supabase/postgres:17.12.0.012
         env:
           POSTGRES_PASSWORD: postgres
         ports:
@@ -61,6 +63,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Wait for the database
+        run: |
+          for i in $(seq 1 30); do
+            psql -h 127.0.0.1 -U postgres -d postgres -X -Atc "select 1" >/dev/null 2>&1 && exit 0
+            sleep 2
+          done
+          echo "Database did not become ready" >&2; exit 1
       - name: Apply migrations
         run: |
           for f in $(ls supabase/migrations/*.sql | sort); do
