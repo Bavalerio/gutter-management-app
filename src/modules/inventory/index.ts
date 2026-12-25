@@ -174,6 +174,6 @@ export async function updateItem(type: InventoryItemType, id: string, data: unkn
   });
 }
 
-export async function deleteItem(type: InventoryItemType, id: string) {
-  return deleteInventoryItem(id);
+export async function deleteItem(type: InventoryItemType, id: string, userId?: string | null) {
+  return deleteInventoryItem(id, userId);
 }
