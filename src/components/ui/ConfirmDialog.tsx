@@ -33,7 +33,7 @@ export function ConfirmDialog({ title, description, confirmLabel, loading = fals
             onClick={onConfirm}
             disabled={loading}
             autoFocus
-            className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700 transition-colors disabled:opacity-60"
+            className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-red-600 text-white text-sm font-medium hover:brightness-90 transition-colors disabled:opacity-60"
           >
             {loading && <Loader2 size={16} className="animate-spin" />}
             {confirmLabel}

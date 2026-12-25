@@ -12,6 +12,7 @@ import { useLocale } from "next-intl";
 import { useClerk } from "@clerk/nextjs";
 import { useState } from "react";
 import type { UserRole } from "@/modules/auth";
+import { ThemeToggle } from "./ThemeToggle";
 
 type NavKey = "inicio" | "inventario" | "ventas" | "finanzas" | "personal" | "contratos" | "clientes";
 type NavItem = { href: string; key: NavKey; icon: React.ElementType; adminOnly?: boolean };
@@ -93,7 +94,7 @@ function MoreDrawer({
       )}
       <div
         className={cn(
-          "md:hidden fixed bottom-0 left-0 right-0 bg-white rounded-t-2xl z-50 transition-transform duration-300 safe-bottom",
+          "md:hidden fixed bottom-0 left-0 right-0 bg-surface rounded-t-2xl z-50 transition-transform duration-300 safe-bottom",
           open ? "translate-y-0" : "translate-y-full"
         )}
       >
@@ -137,6 +138,10 @@ function MoreDrawer({
           <div className="rounded-lg hover:bg-gray-50">
             <LanguageRow label={t("idioma")} />
           </div>
+          <div className="flex items-center justify-between px-3 py-2 text-sm font-medium text-gray-600">
+            <span>{t("tema")}</span>
+            <ThemeToggle side="top" />
+          </div>
           <button
             onClick={onLogout}
             className="flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium text-red-600 hover:bg-red-50 w-full"
@@ -170,7 +175,7 @@ export function MobileNav({ role }: { role: UserRole }) {
 
     return (
       <>
-        <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-40 safe-bottom">
+        <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-surface border-t border-gray-200 z-40 safe-bottom">
           <div className="flex">
             {barItems.map(({ href, key, icon: Icon }) => {
               const active = pathname === href || pathname.startsWith(href + "/");
@@ -219,7 +224,7 @@ export function MobileNav({ role }: { role: UserRole }) {
 
   return (
     <>
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 z-40 safe-bottom">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-surface border-t border-gray-200 z-40 safe-bottom">
         <div className="flex">
           {barItems.map(({ href, key, icon: Icon }) => {
             const active = pathname === href || pathname.startsWith(href + "/");
