@@ -44,5 +44,10 @@ jobs:
           echo "HTTP $status"
 
           # Print only non-sensitive fields; amounts and recipients stay out of the logs.
-          jq '{ok, week, ventas, error, recipients: ((.enviado_a // []) | length)}' response.json
+          if jq -e . response.json > /dev/null 2>&1; then
+            jq '{ok, week, ventas, stage, error, recipients: ((.enviado_a // []) | length)}' response.json
+          else
+            echo "Response was not JSON (first 300 chars):"
+            head -c 300 response.json; echo
+          fi
           test "$status" = "200"

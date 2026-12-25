@@ -413,44 +413,53 @@ export async function GET(req: NextRequest) {
   const filename = `reporte-semana-${week.start}.xlsx`;
 
   // ── Send via Gmail ──
-  await sendGmail({
-    mail,
-    to:       mail.recipients,
-    subject:  `Reporte Semana del ${week.label}`,
-    filename,
-    buffer,
-    html: `
-      <div style="font-family:sans-serif;max-width:520px;margin:0 auto;">
-        <h2 style="color:#1E3A5F;margin-bottom:4px;">Reporte Semanal</h2>
-        <p style="color:#6B7280;margin-top:0;">Semana del <strong>${week.label}</strong></p>
-        <hr style="border:none;border-top:1px solid #E5E7EB;margin:16px 0;">
-        <table style="width:100%;border-collapse:collapse;font-size:14px;">
-          <tr><td style="padding:6px 0;color:#374151;">Ventas registradas</td>
-              <td style="text-align:right;font-weight:600;">${ventas.length}</td></tr>
-          <tr><td style="padding:6px 0;color:#374151;">Ingresos CRC</td>
-              <td style="text-align:right;font-weight:600;">₡ ${totalVentasCRC.toLocaleString("es-CR", { minimumFractionDigits: 2 })}</td></tr>
-          <tr><td style="padding:6px 0;color:#374151;">Ingresos USD</td>
-              <td style="text-align:right;font-weight:600;">$ ${totalVentasUSD.toLocaleString("es-CR", { minimumFractionDigits: 2 })}</td></tr>
-          <tr style="border-top:1px solid #E5E7EB;">
-              <td style="padding:6px 0;color:#374151;">Salarios netos por pagar CR (₡)</td>
-              <td style="text-align:right;font-weight:600;">₡ ${fmtMonto(netoCRC)}</td></tr>
-          <tr><td style="padding:6px 0;color:#374151;">Adelantos pagados CR (₡)</td>
-              <td style="text-align:right;font-weight:600;">₡ ${fmtMonto(adelantosCRC)}</td></tr>
-          <tr><td style="padding:6px 0;color:#374151;"><strong>Costo de planilla CR (₡)</strong></td>
-              <td style="text-align:right;font-weight:700;">₡ ${fmtMonto(totalSalariosCRC)}</td></tr>
-          <tr style="border-top:1px solid #E5E7EB;">
-              <td style="padding:6px 0;color:#374151;">Salarios netos por pagar PA ($)</td>
-              <td style="text-align:right;font-weight:600;">$ ${fmtMonto(netoUSD)}</td></tr>
-          <tr><td style="padding:6px 0;color:#374151;">Adelantos pagados PA ($)</td>
-              <td style="text-align:right;font-weight:600;">$ ${fmtMonto(adelantosUSD)}</td></tr>
-          <tr><td style="padding:6px 0;color:#374151;"><strong>Costo de planilla PA ($)</strong></td>
-              <td style="text-align:right;font-weight:700;">$ ${fmtMonto(totalSalariosUSD)}</td></tr>
-        </table>
-        <hr style="border:none;border-top:1px solid #E5E7EB;margin:16px 0;">
-        <p style="font-size:12px;color:#9CA3AF;">Adjunto el archivo Excel con detalle completo.</p>
-      </div>
-    `,
-  });
+  try {
+    await sendGmail({
+      mail,
+      to:       mail.recipients,
+      subject:  `Reporte Semana del ${week.label}`,
+      filename,
+      buffer,
+      html: `
+        <div style="font-family:sans-serif;max-width:520px;margin:0 auto;">
+          <h2 style="color:#1E3A5F;margin-bottom:4px;">Reporte Semanal</h2>
+          <p style="color:#6B7280;margin-top:0;">Semana del <strong>${week.label}</strong></p>
+          <hr style="border:none;border-top:1px solid #E5E7EB;margin:16px 0;">
+          <table style="width:100%;border-collapse:collapse;font-size:14px;">
+            <tr><td style="padding:6px 0;color:#374151;">Ventas registradas</td>
+                <td style="text-align:right;font-weight:600;">${ventas.length}</td></tr>
+            <tr><td style="padding:6px 0;color:#374151;">Ingresos CRC</td>
+                <td style="text-align:right;font-weight:600;">₡ ${totalVentasCRC.toLocaleString("es-CR", { minimumFractionDigits: 2 })}</td></tr>
+            <tr><td style="padding:6px 0;color:#374151;">Ingresos USD</td>
+                <td style="text-align:right;font-weight:600;">$ ${totalVentasUSD.toLocaleString("es-CR", { minimumFractionDigits: 2 })}</td></tr>
+            <tr style="border-top:1px solid #E5E7EB;">
+                <td style="padding:6px 0;color:#374151;">Salarios netos por pagar CR (₡)</td>
+                <td style="text-align:right;font-weight:600;">₡ ${fmtMonto(netoCRC)}</td></tr>
+            <tr><td style="padding:6px 0;color:#374151;">Adelantos pagados CR (₡)</td>
+                <td style="text-align:right;font-weight:600;">₡ ${fmtMonto(adelantosCRC)}</td></tr>
+            <tr><td style="padding:6px 0;color:#374151;"><strong>Costo de planilla CR (₡)</strong></td>
+                <td style="text-align:right;font-weight:700;">₡ ${fmtMonto(totalSalariosCRC)}</td></tr>
+            <tr style="border-top:1px solid #E5E7EB;">
+                <td style="padding:6px 0;color:#374151;">Salarios netos por pagar PA ($)</td>
+                <td style="text-align:right;font-weight:600;">$ ${fmtMonto(netoUSD)}</td></tr>
+            <tr><td style="padding:6px 0;color:#374151;">Adelantos pagados PA ($)</td>
+                <td style="text-align:right;font-weight:600;">$ ${fmtMonto(adelantosUSD)}</td></tr>
+            <tr><td style="padding:6px 0;color:#374151;"><strong>Costo de planilla PA ($)</strong></td>
+                <td style="text-align:right;font-weight:700;">$ ${fmtMonto(totalSalariosUSD)}</td></tr>
+          </table>
+          <hr style="border:none;border-top:1px solid #E5E7EB;margin:16px 0;">
+          <p style="font-size:12px;color:#9CA3AF;">Adjunto el archivo Excel con detalle completo.</p>
+        </div>
+      `,
+    });
+  } catch (err) {
+    // Typically Gmail rejecting the credentials. Report it as JSON so the cause is visible to whoever triggered it.
+    console.error("[reporte-semanal] Error sending email:", err);
+    return NextResponse.json(
+      { ok: false, stage: "email", error: err instanceof Error ? err.message : "No se pudo enviar el correo" },
+      { status: 502 },
+    );
+  }
 
   // ── Persist report to DB (fire-and-forget — don't fail the response if this fails) ──
   try {
