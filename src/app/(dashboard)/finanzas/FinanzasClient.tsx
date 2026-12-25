@@ -9,6 +9,7 @@ import { formatCurrency, formatDate, paisLabel, cn } from "@/lib/utils";
 import type { Transaction, FinanceFilters } from "@/modules/finance";
 import type { Moneda, Pais } from "@/modules/sales";
 import { useSavingAction } from "@/hooks/useSavingAction";
+import { IconButton } from "@/components/ui/IconButton";
 
 // ── Filter bar ────────────────────────────────────────────────────────────────
 function FilterBar({ filters }: { filters: FinanceFilters }) {
@@ -190,14 +191,14 @@ function TransactionModal({ onClose, onSaved }: { onClose: () => void; onSaved: 
       );
 
       if (res.ok) {
-        toast.success("Movimiento registrado");
+        toast.success(t("movimientoRegistrado"));
         onSaved();
       } else {
         const j = await res.json();
-        toast.error(j.error ?? "Error al guardar");
+        toast.error(j.error ?? tc("errorGuardar"));
       }
     } catch {
-      toast.error("Error al guardar");
+      toast.error(tc("errorGuardar"));
     }
   }
 
@@ -206,7 +207,7 @@ function TransactionModal({ onClose, onSaved }: { onClose: () => void; onSaved: 
       <div className="card w-full max-w-sm p-6 max-h-[80vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-semibold text-gray-900">{t("registrarMovimiento")}</h2>
-          <button onClick={onClose} disabled={saving}><X size={18} className="text-gray-400" /></button>
+          <IconButton label={tc("cerrar")} side="bottom" onClick={onClose} disabled={saving}><X size={18} className="text-gray-400" /></IconButton>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">

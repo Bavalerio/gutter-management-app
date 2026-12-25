@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import type { InventoryItemType } from "@/modules/inventory";
 import { useSavingAction } from "@/hooks/useSavingAction";
+import { IconButton } from "@/components/ui/IconButton";
 
 // ── Schemas ──────────────────────────────────────────────────────────────────
 
@@ -164,7 +165,7 @@ export function ItemFormModal({ type, typeLabel, initialData, onClose, onSaved }
           <h2 className="font-semibold text-gray-900">
             {isEditing ? t("editarItem", { tipo: typeLabel }) : t("agregarItem", { tipo: typeLabel })}
           </h2>
-          <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600" disabled={saving}><X size={18} /></button>
+          <IconButton label={tc("cerrar")} side="bottom" onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600" disabled={saving}><X size={18} /></IconButton>
         </div>
 
         <form onSubmit={handleSubmit(onSubmit as Parameters<typeof handleSubmit>[0])} className="space-y-4">

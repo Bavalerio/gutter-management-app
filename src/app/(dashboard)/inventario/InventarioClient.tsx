@@ -9,6 +9,7 @@ import { LowStockBadge } from "@/components/inventory/LowStockBadge";
 import { DeleteButton } from "@/components/inventory/DeleteButton";
 import { ItemFormModal } from "@/components/inventory/ItemFormModal";
 import type { InventoryItem, InventoryItemType } from "@/modules/inventory";
+import { IconButton } from "@/components/ui/IconButton";
 
 interface InventarioData {
   items: InventoryItem[];
@@ -40,6 +41,7 @@ function flattenForForm(item: InventoryItem): Record<string, unknown> {
 
 export function InventarioClient() {
   const tInv = useTranslations("inventario");
+  const tc = useTranslations("common");
   const [tab, setTab] = useState<InventoryItemType>("lamina");
   const [modal, setModal] = useState<{ open: boolean; data?: Record<string, unknown> }>({ open: false });
   const [q, setQ] = useState("");
@@ -96,9 +98,11 @@ export function InventarioClient() {
             onChange={e => setQ(e.target.value)}
           />
           {q && (
-            <button onClick={() => setQ("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-              <X size={14} />
-            </button>
+            <span className="absolute right-2 top-1/2 -translate-y-1/2">
+              <IconButton label={tc("limpiarBusqueda")} side="bottom" onClick={() => setQ("")} className="text-gray-400 hover:text-gray-600">
+                <X size={14} />
+              </IconButton>
+            </span>
           )}
         </div>
       </div>
@@ -176,11 +180,12 @@ function RowActions({ item, onEdit, onDeleted }: {
   onEdit: (i: InventoryItem) => void;
   onDeleted: () => void;
 }) {
+  const tc = useTranslations("common");
   return (
     <div className="flex items-center gap-1">
-      <button onClick={() => onEdit(item)} className="p-1.5 text-gray-400 hover:text-primary-600 rounded">
+      <IconButton label={tc("editar")} onClick={() => onEdit(item)} className="p-1.5 text-gray-400 hover:text-primary-600 rounded">
         <Pencil size={15} />
-      </button>
+      </IconButton>
       <DeleteButton type={item.categoria} id={item.id} name={item.nombre} onDeleted={onDeleted} />
     </div>
   );

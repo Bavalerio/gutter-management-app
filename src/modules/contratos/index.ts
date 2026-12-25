@@ -1,2 +1,2 @@
-export type { Contrato, ContratoEstado, ContratoIdTipo, CreateContratoInput } from "./types";
-export { fetchContratos, getContratoById, createContrato, updateContratoEstado } from "./queries";
+export type { Contrato, ContratoEstado, ContratoIdTipo, CreateContratoInput, UpdateContratoInput, ContratoAuditEntry } from "./types";
+export { fetchContratos, getContratoById, createContrato, updateContrato, updateContratoEstado, fetchContratoAuditLog } from "./queries";

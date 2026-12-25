@@ -25,10 +25,10 @@ export function ConfiguracionClient({ user }: { user: UserProfile }) {
           body: JSON.stringify({ full_name: fullName, pais_default: paisDefault }),
         })
       );
-      if (res.ok) toast.success("Perfil actualizado");
-      else toast.error("Error al guardar el perfil");
+      if (res.ok) toast.success(t("perfilActualizado"));
+      else toast.error(t("errorGuardarPerfil"));
     } catch {
-      toast.error("Error al guardar el perfil");
+      toast.error(t("errorGuardarPerfil"));
     }
   }
 

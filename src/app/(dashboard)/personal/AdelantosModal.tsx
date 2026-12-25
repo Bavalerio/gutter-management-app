@@ -9,6 +9,8 @@ import { formatCurrency } from "@/lib/utils";
 import type { Empleado } from "@/modules/personal/types";
 import type { Adelanto } from "@/modules/personal/types";
 import { useSavingAction } from "@/hooks/useSavingAction";
+import { IconButton } from "@/components/ui/IconButton";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 // ── Advances modal ───────────────────────────────────────────────────────────
 // Lists the employee's advances for the currently displayed week and lets the
@@ -44,18 +46,20 @@ type FormState = "list" | "add" | Adelanto;
 
 export function AdelantosModal({ empleado, adelantos, loadError, loading, weekStart, weekEnd, onClose, onChanged }: AdelantosModalProps) {
   const t = useTranslations("personal");
+  const tc = useTranslations("common");
   const [form, setForm] = useState<FormState>("list");
+  const [deleteId, setDeleteId] = useState<string | null>(null);
   // Lifted here (rather than inside AdelantoForm) so the modal's own close
   // button can also be disabled while the nested form is mid-save.
   const { saving, run } = useSavingAction();
 
   async function handleDelete(id: string) {
-    if (!confirm(t("confirmarEliminarAdelanto"))) return;
     const res = await fetch("/api/adelantos", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id }),
     });
+    setDeleteId(null);
     if (res.ok) {
       toast.success(t("adelantoEliminado"));
       onChanged();
@@ -70,7 +74,7 @@ export function AdelantosModal({ empleado, adelantos, loadError, loading, weekSt
       <div className="card w-full max-w-md p-6 max-h-[80vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-semibold text-gray-900">{t("adelantos")} — {empleado.nombre}</h2>
-          <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600" disabled={saving}><X size={18} /></button>
+          <IconButton label={tc("cerrar")} side="bottom" onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600" disabled={saving}><X size={18} /></IconButton>
         </div>
 
         {form === "list" && (
@@ -101,14 +105,16 @@ export function AdelantosModal({ empleado, adelantos, loadError, loading, weekSt
                       <div className="text-xs text-gray-400 truncate">{a.fecha}{a.nota ? ` · ${a.nota}` : ""}</div>
                     </div>
                     <div className="flex gap-1 shrink-0">
-                      <button
+                      <IconButton
+                        label={tc("editar")}
                         onClick={() => setForm(a)}
                         className="p-1.5 text-gray-400 hover:text-blue-600 rounded"
-                      ><Pencil size={13} /></button>
-                      <button
-                        onClick={() => handleDelete(a.id)}
+                      ><Pencil size={13} /></IconButton>
+                      <IconButton
+                        label={tc("eliminar")}
+                        onClick={() => setDeleteId(a.id)}
                         className="p-1.5 text-gray-400 hover:text-red-600 rounded"
-                      ><Trash2 size={13} /></button>
+                      ><Trash2 size={13} /></IconButton>
                     </div>
                   </li>
                 ))}
@@ -133,6 +139,16 @@ export function AdelantosModal({ empleado, adelantos, loadError, loading, weekSt
           />
         )}
       </div>
+
+      {deleteId && (
+        <ConfirmDialog
+          title={t("eliminarAdelantoTitulo")}
+          description={t("confirmarEliminarAdelanto")}
+          confirmLabel={tc("eliminar")}
+          onConfirm={() => handleDelete(deleteId)}
+          onCancel={() => setDeleteId(null)}
+        />
+      )}
     </div>
   );
 }

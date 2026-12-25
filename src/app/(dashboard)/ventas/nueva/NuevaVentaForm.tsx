@@ -6,10 +6,12 @@ import { Loader2, Plus, Trash2, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { formatCurrency, cn } from "@/lib/utils";
+import { crcToUsd } from "@/lib/exchange-rate";
 import type { InventoryItem, InventoryItemType } from "@/modules/inventory";
 import type { CreateVentaItemInput, Moneda, Pais, VentaTipo } from "@/modules/sales";
 import type { Cliente } from "@/modules/clientes";
 import { useSavingAction } from "@/hooks/useSavingAction";
+import { IconButton } from "@/components/ui/IconButton";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -24,6 +26,7 @@ interface LineItem {
   descripcion: string;
   cantidad: number;
   precio_unitario: number;
+  precio_crc?: number;
   sol_materiales?: number;
   sol_mano_obra?: number;
   sol_pintura?: number;
@@ -45,6 +48,10 @@ interface Props {
 
 const PHYSICAL_TYPES: LineItemType[] = ["lamina", "tornillo", "duretane", "canoa", "bajante", "cumbrera", "cono", "otro_material"];
 const isPhysical = (t: LineItemType): t is PhysicalType => PHYSICAL_TYPES.includes(t);
+
+function priceFromCrc(precioCrc: number, moneda: Moneda, rate: number): number {
+  return moneda === "USD" ? crcToUsd(precioCrc, rate) : precioCrc;
+}
 
 let keyCounter = 0;
 function newLineItem(): LineItem {
@@ -111,13 +118,16 @@ function ClientePicker({
           onFocus={() => results.length > 0 && setOpen(true)}
         />
         {q && (
-          <button
-            type="button"
-            onClick={() => { setQ(""); setResults([]); setOpen(false); onSelect({ nombre: "", telefono: "", id: "" }); }}
-            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-          >
-            <X size={14} />
-          </button>
+          <span className="absolute right-2 top-1/2 -translate-y-1/2">
+            <IconButton
+              label={tc("limpiarBusqueda")}
+              side="bottom"
+              onClick={() => { setQ(""); setResults([]); setOpen(false); onSelect({ nombre: "", telefono: "", id: "" }); }}
+              className="text-gray-400 hover:text-gray-600"
+            >
+              <X size={14} />
+            </IconButton>
+          </span>
         )}
       </div>
       {open && (
@@ -160,6 +170,31 @@ export function NuevaVentaForm({ items: inventoryItems }: Props) {
   const [notas, setNotas] = useState("");
   const [tipo, setTipo] = useState<VentaTipo>("factura");
   const [items, setItems] = useState<LineItem[]>([newLineItem()]);
+  const esProforma = tipo === "proforma";
+  const [tipoCambio, setTipoCambio] = useState("");
+  const [rateSource, setRateSource] = useState<string | null>(null);
+  const rate = parseFloat(tipoCambio) || 0;
+
+  useEffect(() => {
+    if (moneda !== "USD" || tipoCambio) return;
+    let cancelled = false;
+    fetch("/api/exchange-rate")
+      .then(r => r.json())
+      .then((d: { rate: number | null; source: string | null }) => {
+        if (cancelled || !d.rate) return;
+        setTipoCambio(String(d.rate));
+        setRateSource(d.source);
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [moneda, tipoCambio]);
+
+  // Inventory prices are stored in colones; keep inventory-sourced lines in sync with currency and rate.
+  useEffect(() => {
+    setItems(prev => prev.map(i =>
+      i.precio_crc === undefined ? i : { ...i, precio_unitario: priceFromCrc(i.precio_crc, moneda, rate) }
+    ));
+  }, [moneda, rate]);
 
   const typeLabels: Record<LineItemType, string> = {
     lamina: t("itemTypes.lamina"),
@@ -199,8 +234,13 @@ export function NuevaVentaForm({ items: inventoryItems }: Props) {
         const found = inventoryOptions.find(o => o.value === patch.item_id);
         if (found) {
           updated.descripcion = found.label.split(" — ")[0];
-          updated.precio_unitario = found.precio ?? 0;
+          updated.precio_crc = found.precio ?? 0;
+          updated.precio_unitario = priceFromCrc(updated.precio_crc, moneda, rate);
         }
+      }
+
+      if ("precio_unitario" in patch || ("item_id" in patch && !patch.item_id)) {
+        updated.precio_crc = undefined;
       }
 
       if (updated.item_type === "soldadura") {
@@ -229,6 +269,11 @@ export function NuevaVentaForm({ items: inventoryItems }: Props) {
         toast.error(t("cantidadMayorCero"));
         return;
       }
+    }
+
+    if (moneda === "USD" && items.some(i => i.precio_crc !== undefined) && !(rate > 0)) {
+      toast.error(t("tipoCambioRequerido"));
+      return;
     }
 
     const body = {
@@ -260,16 +305,16 @@ export function NuevaVentaForm({ items: inventoryItems }: Props) {
       );
 
       if (res.ok) {
-        toast.success(t("ventaRegistrada"));
+        toast.success(t(esProforma ? "proformaGuardada" : "ventaRegistrada"));
         setNavigating(true);
         router.push("/ventas");
         router.refresh();
       } else {
         const j = await res.json();
-        toast.error(j.error ?? t("errorGuardarVenta"));
+        toast.error(j.error ?? t(esProforma ? "errorGuardarProforma" : "errorGuardarVenta"));
       }
     } catch {
-      toast.error(t("errorGuardarVenta"));
+      toast.error(t(esProforma ? "errorGuardarProforma" : "errorGuardarVenta"));
     }
   }
 
@@ -324,6 +369,20 @@ export function NuevaVentaForm({ items: inventoryItems }: Props) {
               <option value="USD">Dólares ($ USD)</option>
             </select>
           </div>
+          {moneda === "USD" && (
+            <div className="col-span-2">
+              <label className="label">{t("tipoCambio")}</label>
+              <input
+                type="number" min="0" step="0.01" className="input"
+                value={tipoCambio}
+                onChange={e => { setTipoCambio(e.target.value); setRateSource(null); }}
+                placeholder="510.00"
+              />
+              <p className="text-xs text-gray-400 mt-1">
+                {rateSource ? t("tipoCambioBccr") : t("tipoCambioAyuda")}
+              </p>
+            </div>
+          )}
           <div>
             <label className="label">{t("tipo")}</label>
             <select className="input" value={tipo} onChange={e => setTipo(e.target.value as VentaTipo)}>
@@ -343,9 +402,9 @@ export function NuevaVentaForm({ items: inventoryItems }: Props) {
             <div className="flex items-center justify-between">
               <span className="text-xs text-gray-400 font-medium">{t("lineaN", { n: idx + 1 })}</span>
               {items.length > 1 && (
-                <button type="button" onClick={() => removeItem(item.key)} className="text-red-400 hover:text-red-600 p-1">
+                <IconButton label={t("quitarLinea")} onClick={() => removeItem(item.key)} className="text-red-400 hover:text-red-600 p-1">
                   <Trash2 size={14} />
-                </button>
+                </IconButton>
               )}
             </div>
 
@@ -482,7 +541,7 @@ export function NuevaVentaForm({ items: inventoryItems }: Props) {
         <button type="button" onClick={() => router.back()} className="btn-secondary flex-1" disabled={saving || navigating}>{tc("cancelar")}</button>
         <button type="submit" className="btn-primary flex-1 inline-flex items-center justify-center gap-2" disabled={saving || navigating}>
           {(saving || navigating) && <Loader2 size={16} className="animate-spin" />}
-          {saving || navigating ? tc("guardando") : t("registrarVenta")}
+          {saving || navigating ? tc("guardando") : t(esProforma ? "guardarProforma" : "registrarVenta")}
         </button>
       </div>
     </form>

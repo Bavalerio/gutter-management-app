@@ -179,6 +179,16 @@ export const contratos = pgTable("contratos", {
   created_at:        timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const contratoAuditLog = pgTable("contrato_audit_log", {
+  id:              uuid("id").primaryKey().defaultRandom(),
+  contrato_id:     uuid("contrato_id").notNull().references(() => contratos.id, { onDelete: "cascade" }),
+  modificado_por:  text("modificado_por").references(() => profiles.id, { onDelete: "set null" }),
+  modificado_at:   timestamp("modificado_at", { withTimezone: true }).notNull().defaultNow(),
+  campo:           text("campo").notNull(),
+  valor_anterior:  text("valor_anterior"),
+  valor_nuevo:     text("valor_nuevo"),
+});
+
 // ── Relations (for db.query API) ─────────────────────────────────────────────
 export const ventasRelations = relations(ventas, ({ many }) => ({
   venta_items: many(ventaItems),
@@ -190,6 +200,10 @@ export const ventaItemsRelations = relations(ventaItems, ({ one }) => ({
 
 export const ventaAuditLogRelations = relations(ventaAuditLog, ({ one }) => ({
   profiles: one(profiles, { fields: [ventaAuditLog.modificado_por], references: [profiles.id] }),
+}));
+
+export const contratoAuditLogRelations = relations(contratoAuditLog, ({ one }) => ({
+  profiles: one(profiles, { fields: [contratoAuditLog.modificado_por], references: [profiles.id] }),
 }));
 
 // ── Views ─────────────────────────────────────────────────────────────────────

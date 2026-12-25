@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { FileDown, Loader2 } from "lucide-react";
+import { FileDown, Loader2, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import type { Contrato, ContratoEstado } from "@/modules/contratos";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { useSavingAction } from "@/hooks/useSavingAction";
 
 const ESTADO_COLORS: Record<ContratoEstado, string> = {
@@ -41,9 +42,9 @@ export function ContratosClient({ contratos: initial }: { contratos: Contrato[] 
       );
       if (res.ok) {
         setContratos(cs => cs.map(c => c.id === id ? { ...c, estado } : c));
-        toast.success("Estado actualizado");
+        toast.success(t("estadoActualizado"));
       } else {
-        toast.error("Error al actualizar estado");
+        toast.error(t("errorActualizarEstado"));
       }
     } finally {
       setSavingIds(prev => {
@@ -106,6 +107,18 @@ export function ContratosClient({ contratos: initial }: { contratos: Contrato[] 
                   </span>
                 </td>
                 <td className="px-4 py-3 text-right">
+                  <span className="inline-flex items-center gap-3">
+                  {c.estado === "borrador" && (
+                    <Tooltip label={t("editarContrato", { numero: c.numero })}>
+                      <Link
+                        href={`/contratos/${c.id}/editar`}
+                        aria-label={t("editarContrato", { numero: c.numero })}
+                        className="p-1 text-gray-400 hover:text-primary-600 transition-colors"
+                      >
+                        <Pencil size={14} />
+                      </Link>
+                    </Tooltip>
+                  )}
                   <a
                     href={`/api/contratos/${c.id}/pdf`}
                     download
@@ -114,6 +127,7 @@ export function ContratosClient({ contratos: initial }: { contratos: Contrato[] 
                   >
                     <FileDown size={14} /> PDF
                   </a>
+                  </span>
                 </td>
               </tr>
             ))}
