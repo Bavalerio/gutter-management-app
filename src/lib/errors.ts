@@ -37,7 +37,7 @@ export const ERROR_MESSAGES = {
   ALREADY_VOIDED: "Factura no encontrada o ya fue anulada",
   ALREADY_INVOICE: "El documento ya es una factura",
   PROFORMA_VOIDED: "No se puede convertir una proforma anulada",
-  STOCK_INSUFFICIENT: "Stock insuficiente para {tipo} ID: {id}",
+  STOCK_INSUFFICIENT: "Stock insuficiente: {nombre}",
   MATERIAL_REQUIRED: "Seleccione un artículo del inventario para este tipo de línea",
   MATERIAL_TYPE_MISMATCH: "El artículo no corresponde al tipo de línea",
   CONTRACT_NOT_DRAFT: "Solo se pueden editar contratos en borrador",
@@ -69,7 +69,9 @@ export interface ErrorInfo {
 
 // Messages raised by SQL functions (RAISE EXCEPTION) mapped to codes.
 const DB_MESSAGE_PATTERNS: { pattern: RegExp; code: ErrorCode; params?: (m: RegExpMatchArray) => ErrorParams }[] = [
-  { pattern: /^Stock insuficiente para (\S+) ID: (\S+)$/, code: "STOCK_INSUFFICIENT", params: m => ({ tipo: m[1], id: m[2] }) },
+  { pattern: /^Stock insuficiente: (.+)$/, code: "STOCK_INSUFFICIENT", params: m => ({ nombre: m[1] }) },
+  // Older database versions named the type and id instead of the material.
+  { pattern: /^Stock insuficiente para (\S+) ID: (\S+)$/, code: "STOCK_INSUFFICIENT", params: m => ({ nombre: `${m[1]} (${m[2]})` }) },
   { pattern: /^Factura no encontrada o ya fue anulada$/, code: "ALREADY_VOIDED" },
   { pattern: /^Proforma no encontrada$/, code: "PROFORMA_NOT_FOUND" },
   { pattern: /^El documento ya es una factura$/, code: "ALREADY_INVOICE" },

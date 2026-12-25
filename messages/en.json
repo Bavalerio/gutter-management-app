@@ -441,7 +441,7 @@
     "ALREADY_VOIDED": "Invoice not found or already voided",
     "ALREADY_INVOICE": "This document is already an invoice",
     "PROFORMA_VOIDED": "A voided proforma cannot be converted",
-    "STOCK_INSUFFICIENT": "Not enough stock for {tipo} ID: {id}",
+    "STOCK_INSUFFICIENT": "Not enough stock: {nombre}",
     "MATERIAL_REQUIRED": "Select an inventory item for this line type",
     "MATERIAL_TYPE_MISMATCH": "The item does not match the line type",
     "CONTRACT_NOT_DRAFT": "Only draft contracts can be edited",

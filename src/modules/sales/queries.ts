@@ -63,8 +63,8 @@ export async function fetchSaleById(id: string): Promise<Venta | null> {
   return toVenta(row as Parameters<typeof toVenta>[0]);
 }
 
-export async function insertSaleAtomic(input: CreateVentaInput): Promise<string> {
-  const result = await db.execute(sql`
+export async function insertSaleAtomic(input: CreateVentaInput, executor: DbExecutor = db): Promise<string> {
+  const result = await executor.execute(sql`
     SELECT public.create_sale_atomic(
       ${JSON.stringify({
         fecha:          input.fecha,
@@ -221,8 +221,8 @@ export async function voidSale(ventaId: string, userId: string, motivo: string):
   `);
 }
 
-export async function convertProformaToSale(ventaId: string, userId: string): Promise<string> {
-  const result = await db.execute(sql`
+export async function convertProformaToSale(ventaId: string, userId: string, executor: DbExecutor = db): Promise<string> {
+  const result = await executor.execute(sql`
     SELECT public.convert_proforma_to_sale(${ventaId}::uuid, ${userId})
   `);
   return (result[0] as { convert_proforma_to_sale: string }).convert_proforma_to_sale;
@@ -282,7 +282,7 @@ export async function addVentaItem(
     if (physical) {
       if (!item.item_id) throw new AppError("MATERIAL_REQUIRED");
 
-      const [stock] = await tx.select({ categoria: schema.inventoryItems.categoria })
+      const [stock] = await tx.select({ categoria: schema.inventoryItems.categoria, nombre: schema.inventoryItems.nombre })
         .from(schema.inventoryItems)
         .where(eq(schema.inventoryItems.id, item.item_id))
         .for("update");
@@ -301,7 +301,7 @@ export async function addVentaItem(
             sql`${schema.inventoryItems.cantidad} >= ${item.cantidad}`,
           ))
           .returning({ id: schema.inventoryItems.id });
-        if (updated.length === 0) throw new AppError("STOCK_INSUFFICIENT", { tipo: item.item_type, id: itemId });
+        if (updated.length === 0) throw new AppError("STOCK_INSUFFICIENT", { nombre: stock.nombre });
       }
     }
 
