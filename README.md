@@ -140,4 +140,10 @@ Feature branches are merged into `develop` through pull requests, and `develop` 
 
 ## License
 
-Private project. All rights reserved.
+Copyright (c) DS Valerio. All rights reserved.
+
+The source code is public so it can be read and reviewed, but no license is granted: you may not use, copy, modify, distribute or run it for your own purposes without written permission from the owner.
+
+## Security
+
+Please report vulnerabilities privately through the repository's **Security** tab (private vulnerability reporting) instead of opening a public issue. Never commit credentials; configuration lives in environment variables (see `.env.example`).
