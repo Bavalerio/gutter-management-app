@@ -5,12 +5,14 @@ import { Plus } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { TopBar } from "@/components/layout/TopBar";
 import { fetchContratos } from "@/modules/contratos";
+import { getCurrentUser } from "@/modules/auth";
 import { ContratosClient } from "./ContratosClient";
 
 export default async function ContratosPage() {
-  const [contratos, t] = await Promise.all([
+  const [contratos, t, user] = await Promise.all([
     fetchContratos(),
     getTranslations("contratos"),
+    getCurrentUser(),
   ]);
 
   return (
@@ -23,7 +25,7 @@ export default async function ContratosPage() {
           </Link>
         }
       />
-      <ContratosClient contratos={contratos} />
+      <ContratosClient contratos={contratos} isAdmin={user.role === "admin"} />
     </div>
   );
 }

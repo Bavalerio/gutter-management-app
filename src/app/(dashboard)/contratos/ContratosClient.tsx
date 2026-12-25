@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import type { Contrato, ContratoEstado } from "@/modules/contratos";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { useSavingAction } from "@/hooks/useSavingAction";
+import { translateApiError } from "@/lib/error-i18n";
 
 const ESTADO_COLORS: Record<ContratoEstado, string> = {
   borrador:  "text-yellow-700 bg-yellow-50 border-yellow-200",
@@ -20,9 +21,10 @@ function formatMoney(amount: number, moneda: string) {
   return `$${amount.toFixed(2)}`;
 }
 
-export function ContratosClient({ contratos: initial }: { contratos: Contrato[] }) {
+export function ContratosClient({ contratos: initial, isAdmin }: { contratos: Contrato[]; isAdmin: boolean }) {
   const t = useTranslations("contratos");
   const tc = useTranslations("common");
+  const te = useTranslations("errors");
   const [contratos, setContratos] = useState(initial);
   // Tracks every row currently saving, not just the last one - two rows can
   // be mid-save independently, and one finishing must not clear the other's
@@ -44,7 +46,7 @@ export function ContratosClient({ contratos: initial }: { contratos: Contrato[] 
         setContratos(cs => cs.map(c => c.id === id ? { ...c, estado } : c));
         toast.success(t("estadoActualizado"));
       } else {
-        toast.error(t("errorActualizarEstado"));
+        toast.error(translateApiError(te, await res.json().catch(() => null), t("errorActualizarEstado")));
       }
     } finally {
       setSavingIds(prev => {
@@ -97,7 +99,8 @@ export function ContratosClient({ contratos: initial }: { contratos: Contrato[] 
                     <select
                       className={`text-xs font-medium border px-2 py-1 rounded-full focus:outline-none ${ESTADO_COLORS[c.estado]}`}
                       value={c.estado}
-                      disabled={savingIds.has(c.id)}
+                      disabled={savingIds.has(c.id) || (c.estado === "firmado" && !isAdmin)}
+                      title={c.estado === "firmado" && !isAdmin ? t("soloAdminFirmado") : undefined}
                       onChange={e => changeEstado(c.id, e.target.value as ContratoEstado)}
                     >
                       {(["borrador", "firmado", "cancelado"] as ContratoEstado[]).map(e => (
