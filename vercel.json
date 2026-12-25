@@ -6,6 +6,10 @@
     {
       "path": "/api/reports/weekly",
       "schedule": "0 14 * * 1"
+    },
+    {
+      "path": "/api/health/keepalive",
+      "schedule": "0 14 */2 * *"
     }
   ]
 }
