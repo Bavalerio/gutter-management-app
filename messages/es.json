@@ -446,6 +446,7 @@
     "CURRENCY_MISMATCH": "El {campo} del adelanto ({recibido}) debe coincidir con el del empleado ({esperado})",
     "MAIL_NOT_CONFIGURED": "Falta configurar variables de entorno de correo: {vars}",
     "EMAIL_SEND_FAILED": "No se pudo enviar el correo",
-    "INTERNAL_ERROR": "Ocurrió un error inesperado. Intente de nuevo."
+    "INTERNAL_ERROR": "Ocurrió un error inesperado. Intente de nuevo.",
+    "INVALID_AMOUNT": "Monto o cantidad inválidos"
   }
 }
