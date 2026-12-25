@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { clerkClient } from "@clerk/nextjs/server";
 import { requireAuth } from "@/lib/require-auth";
 import { getSupabaseAdminClient } from "@/lib/supabase/server";
+import { apiError } from "@/lib/api-error";
 
 export async function GET() {
   const user = await requireAuth();
-  if (!user) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
-  if (user.role !== "admin") return NextResponse.json({ error: "Acceso denegado" }, { status: 403 });
+  if (!user) return apiError("UNAUTHORIZED", 401);
+  if (user.role !== "admin") return apiError("ADMIN_REQUIRED", 403);
 
   const sb = getSupabaseAdminClient();
   const { data, error } = await sb
@@ -20,12 +21,12 @@ export async function GET() {
 
 export async function PATCH(req: NextRequest) {
   const user = await requireAuth();
-  if (!user) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
-  if (user.role !== "admin") return NextResponse.json({ error: "Acceso denegado" }, { status: 403 });
+  if (!user) return apiError("UNAUTHORIZED", 401);
+  if (user.role !== "admin") return apiError("ADMIN_REQUIRED", 403);
 
   const { userId, role } = await req.json() as { userId: string; role: "admin" | "member" };
   if (!userId || !["admin", "member"].includes(role)) {
-    return NextResponse.json({ error: "Datos inválidos" }, { status: 400 });
+    return apiError("INVALID_DATA", 400);
   }
 
   const sb = getSupabaseAdminClient();

@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { formatCurrency, formatDate, paisLabel } from "@/lib/utils";
 import type { Venta, SaleFilters, VentaEstado } from "@/modules/sales";
+import { translateApiError } from "@/lib/error-i18n";
 
 // ── Estado badge ──────────────────────────────────────────────────────────────
 const ESTADO_CLS: Record<VentaEstado, string> = {
@@ -194,6 +195,7 @@ function AnularModal({
 export function VentasClient({ ventas, filters }: { ventas: Venta[]; filters: SaleFilters }) {
   const t = useTranslations("ventas");
   const tc = useTranslations("common");
+  const te = useTranslations("errors");
   const router = useRouter();
   const [voidTarget, setVoidTarget] = useState<Venta | null>(null);
   const [loading, setLoading] = useState(false);
@@ -214,7 +216,7 @@ export function VentasClient({ ventas, filters }: { ventas: Venta[]; filters: Sa
       router.refresh();
     } else {
       const j = await res.json();
-      toast.error(j.error ?? t("errorAnular"));
+      toast.error(translateApiError(te, j, t("errorAnular")));
     }
   }
 

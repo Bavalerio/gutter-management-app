@@ -1,7 +1,7 @@
 import { db, schema } from "@/db";
 import { eq, desc, gte, lte, and, sql, ilike, or } from "drizzle-orm";
-import type {
-  Venta, CreateVentaInput, SaleFilters, SalesSummary,
+import { AppError } from "@/lib/errors";
+import type {  Venta, CreateVentaInput, SaleFilters, SalesSummary,
   UpdateSaleHeaderInput, VentaAuditLog, AddVentaItemInput,
   VentaEstado,
 } from "./types";
@@ -99,7 +99,7 @@ export async function updateSaleHeader(
     notas:          schema.ventas.notas,
   }).from(schema.ventas).where(eq(schema.ventas.id, ventaId)).limit(1);
 
-  if (!current[0]) throw new Error("Factura no encontrada");
+  if (!current[0]) throw new AppError("INVOICE_NOT_FOUND");
 
   await db.update(schema.ventas).set(changes).where(eq(schema.ventas.id, ventaId));
 
@@ -131,7 +131,7 @@ export async function updateItemPrice(
     descripcion:     schema.ventaItems.descripcion,
   }).from(schema.ventaItems).where(eq(schema.ventaItems.id, itemId)).limit(1);
 
-  if (!item[0]) throw new Error("Item no encontrado");
+  if (!item[0]) throw new AppError("ITEM_NOT_FOUND");
 
   await db.update(schema.ventaItems)
     .set({ precio_unitario: String(newPrice) })
@@ -196,8 +196,8 @@ export async function updateVentaEstado(
 ): Promise<void> {
   const current = await db.select({ estado: schema.ventas.estado })
     .from(schema.ventas).where(eq(schema.ventas.id, ventaId)).limit(1);
-  if (!current[0]) throw new Error("Factura no encontrada");
-  if (current[0].estado === "anulada") throw new Error("No se puede cambiar el estado de una factura anulada");
+  if (!current[0]) throw new AppError("INVOICE_NOT_FOUND");
+  if (current[0].estado === "anulada") throw new AppError("INVOICE_VOIDED_STATE");
 
   await db.update(schema.ventas).set({ estado }).where(eq(schema.ventas.id, ventaId));
 
@@ -221,8 +221,8 @@ export async function addVentaItem(
     .where(eq(schema.ventas.id, ventaId))
     .limit(1);
 
-  if (!venta[0]) throw new Error("Factura no encontrada");
-  if (venta[0].anulada) throw new Error("No se puede modificar una factura anulada");
+  if (!venta[0]) throw new AppError("INVOICE_NOT_FOUND");
+  if (venta[0].anulada) throw new AppError("INVOICE_VOIDED_EDIT");
 
   await db.insert(schema.ventaItems).values({
     venta_id:        ventaId,

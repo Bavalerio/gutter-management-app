@@ -7,12 +7,14 @@ import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { useSavingAction } from "@/hooks/useSavingAction";
 import type { Contrato } from "@/modules/contratos";
+import { translateApiError } from "@/lib/error-i18n";
 
 export function ContratoForm({ contrato }: { contrato?: Contrato }) {
   const isEditing = !!contrato;
   const t = useTranslations("contratos");
   const tc = useTranslations("common");
   const tcl = useTranslations("clientes");
+  const te = useTranslations("errors");
   const router = useRouter();
   const { saving, run } = useSavingAction();
   const [navigating, setNavigating] = useState(false);
@@ -62,7 +64,7 @@ export function ContratoForm({ contrato }: { contrato?: Contrato }) {
         router.refresh();
       } else {
         const j = await res.json();
-        toast.error(j.error ?? t(isEditing ? "errorActualizar" : "errorCrear"));
+        toast.error(translateApiError(te, j, t(isEditing ? "errorActualizar" : "errorCrear")));
       }
     } catch {
       toast.error(t(isEditing ? "errorActualizar" : "errorCrear"));

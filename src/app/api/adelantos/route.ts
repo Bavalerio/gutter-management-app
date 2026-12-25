@@ -13,6 +13,7 @@ import {
   MonedaNoCoincideError,
 } from "@/modules/personal/adelantos-errors";
 import { requireAuth, type AuthUser } from "@/lib/require-auth";
+import { apiError, errorResponse } from "@/lib/api-error";
 
 // Salary advances are payroll data: every method is admin-only, like /api/personal
 // and the Personal page itself.
@@ -21,8 +22,8 @@ type AuthResult = { user: AuthUser; error?: never } | { user?: never; error: Nex
 
 async function requireAdminUser(): Promise<AuthResult> {
   const user = await requireAuth();
-  if (!user) return { error: NextResponse.json({ error: "No autorizado" }, { status: 401 }) };
-  if (user.role !== "admin") return { error: NextResponse.json({ error: "Se requieren permisos de administrador" }, { status: 403 }) };
+  if (!user) return { error: apiError("UNAUTHORIZED", 401) };
+  if (user.role !== "admin") return { error: apiError("ADMIN_REQUIRED", 403) };
   return { user };
 }
 
@@ -40,7 +41,7 @@ async function parseBody<S extends ZodType>(req: NextRequest, schema: S): Promis
   try {
     raw = await req.json();
   } catch {
-    return { error: NextResponse.json({ error: "JSON inválido" }, { status: 400 }) };
+    return { error: apiError("INVALID_JSON", 400) };
   }
   const result = schema.safeParse(raw);
   return result.success ? { data: result.data } : { error: validationError(result.error) };
@@ -48,9 +49,9 @@ async function parseBody<S extends ZodType>(req: NextRequest, schema: S): Promis
 
 /** Map typed domain errors to responses; `null` for anything unexpected. */
 function domainError(e: unknown): NextResponse | null {
-  if (e instanceof AdelantoNoEncontradoError) return NextResponse.json({ error: "Adelanto no encontrado" }, { status: 404 });
-  if (e instanceof EmpleadoNoEncontradoError) return NextResponse.json({ error: "Empleado no encontrado" }, { status: 404 });
-  if (e instanceof MonedaNoCoincideError) return NextResponse.json({ error: e.message }, { status: 400 });
+  if (e instanceof AdelantoNoEncontradoError) return apiError("ADVANCE_NOT_FOUND", 404);
+  if (e instanceof EmpleadoNoEncontradoError) return apiError("EMPLOYEE_NOT_FOUND", 404);
+  if (e instanceof MonedaNoCoincideError) return apiError("CURRENCY_MISMATCH", 400, { campo: e.campo, recibido: e.recibido, esperado: e.delEmpleado });
   return null;
 }
 
@@ -67,7 +68,7 @@ export async function GET(req: NextRequest) {
     const adelantos = await fetchAdelantosSemana(personal_id ? [personal_id] : undefined, week_start, week_end);
     return NextResponse.json({ adelantos, week_start, week_end });
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+    return errorResponse(e, 500);
   }
 }
 
@@ -83,7 +84,7 @@ export async function POST(req: NextRequest) {
     const result = await createAdelanto({ ...body.data, created_by: auth.user.id });
     return NextResponse.json(result, { status: 201 });
   } catch (e) {
-    return domainError(e) ?? NextResponse.json({ error: (e as Error).message }, { status: 400 });
+    return domainError(e) ?? errorResponse(e, 400);
   }
 }
 
@@ -99,7 +100,7 @@ export async function PUT(req: NextRequest) {
     const result = await updateAdelanto(body.data.id, body.data.data);
     return NextResponse.json(result);
   } catch (e) {
-    return domainError(e) ?? NextResponse.json({ error: (e as Error).message }, { status: 400 });
+    return domainError(e) ?? errorResponse(e, 400);
   }
 }
 
@@ -113,9 +114,9 @@ export async function DELETE(req: NextRequest) {
 
   try {
     const deleted = await deleteAdelanto(body.data.id);
-    if (!deleted) return NextResponse.json({ error: "Adelanto no encontrado" }, { status: 404 });
+    if (!deleted) return apiError("ADVANCE_NOT_FOUND", 404);
     return NextResponse.json({ ok: true });
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 400 });
+    return errorResponse(e, 400);
   }
 }

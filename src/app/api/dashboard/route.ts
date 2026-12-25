@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import { requireAuth } from "@/lib/require-auth";
 import { db } from "@/db";
 import { sql } from "drizzle-orm";
+import { apiError } from "@/lib/api-error";
 
 export async function GET() {
   const user = await requireAuth();
   if (!user || user.role !== "admin") {
-    return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+    return apiError("UNAUTHORIZED", 401);
   }
 
   const rows = await db.execute(sql`

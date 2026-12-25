@@ -12,6 +12,7 @@ import type { CreateVentaItemInput, Moneda, Pais, VentaTipo } from "@/modules/sa
 import type { Cliente } from "@/modules/clientes";
 import { useSavingAction } from "@/hooks/useSavingAction";
 import { IconButton } from "@/components/ui/IconButton";
+import { translateApiError } from "@/lib/error-i18n";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -164,6 +165,7 @@ export function NuevaVentaForm({ items: inventoryItems }: Props) {
   const t = useTranslations("ventas");
   const tc = useTranslations("common");
   const ti = useTranslations("inventario");
+  const te = useTranslations("errors");
   const { saving, run } = useSavingAction();
   const [navigating, setNavigating] = useState(false);
   const [clienteId, setClienteId] = useState("");
@@ -321,7 +323,7 @@ export function NuevaVentaForm({ items: inventoryItems }: Props) {
         router.refresh();
       } else {
         const j = await res.json();
-        toast.error(j.error ?? t(esProforma ? "errorGuardarProforma" : "errorGuardarVenta"));
+        toast.error(translateApiError(te, j, t(esProforma ? "errorGuardarProforma" : "errorGuardarVenta")));
       }
     } catch {
       toast.error(t(esProforma ? "errorGuardarProforma" : "errorGuardarVenta"));

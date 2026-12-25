@@ -13,6 +13,7 @@ import { AdelantosModal } from "./AdelantosModal";
 import { useSavingAction } from "@/hooks/useSavingAction";
 import { IconButton } from "@/components/ui/IconButton";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { translateApiError } from "@/lib/error-i18n";
 
 // ── Date helpers ──────────────────────────────────────────────────────────────
 
@@ -55,6 +56,7 @@ interface ModalProps {
 function EmpleadoModal({ initial, onClose, onSaved }: ModalProps) {
   const t = useTranslations("personal");
   const tc = useTranslations("common");
+  const te = useTranslations("errors");
   const [nombre,  setNombre]  = useState(initial?.nombre  ?? "");
   const [puesto,  setPuesto]  = useState(initial?.puesto  ?? "");
   const [salario, setSalario] = useState(String(initial?.salario ?? ""));
@@ -94,7 +96,7 @@ function EmpleadoModal({ initial, onClose, onSaved }: ModalProps) {
         onSaved(saved);
       } else {
         const j = await res.json();
-        toast.error(j.error ?? tc("errorGuardar"));
+        toast.error(translateApiError(te, j, tc("errorGuardar")));
       }
     } catch {
       toast.error(tc("errorGuardar"));
