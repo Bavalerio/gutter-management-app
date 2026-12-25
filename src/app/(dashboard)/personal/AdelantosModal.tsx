@@ -11,6 +11,7 @@ import type { Adelanto } from "@/modules/personal/types";
 import { useSavingAction } from "@/hooks/useSavingAction";
 import { IconButton } from "@/components/ui/IconButton";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { translateApiError } from "@/lib/error-i18n";
 
 // ── Advances modal ───────────────────────────────────────────────────────────
 // Lists the employee's advances for the currently displayed week and lets the
@@ -47,6 +48,7 @@ type FormState = "list" | "add" | Adelanto;
 export function AdelantosModal({ empleado, adelantos, loadError, loading, weekStart, weekEnd, onClose, onChanged }: AdelantosModalProps) {
   const t = useTranslations("personal");
   const tc = useTranslations("common");
+  const te = useTranslations("errors");
   const [form, setForm] = useState<FormState>("list");
   const [deleteId, setDeleteId] = useState<string | null>(null);
   // Lifted here (rather than inside AdelantoForm) so the modal's own close
@@ -65,7 +67,7 @@ export function AdelantosModal({ empleado, adelantos, loadError, loading, weekSt
       onChanged();
     } else {
       const j = await res.json().catch(() => ({}));
-      toast.error(j.error ?? t("errorAdelanto"));
+      toast.error(translateApiError(te, j, t("errorAdelanto")));
     }
   }
 
@@ -180,6 +182,7 @@ export function defaultFecha(weekStart: string, weekEnd: string): string {
 function AdelantoForm({ empleado, initial, weekStart, weekEnd, saving, run, onCancel, onSaved }: AdelantoFormProps) {
   const t = useTranslations("personal");
   const tc = useTranslations("common");
+  const te = useTranslations("errors");
   const [monto, setMonto] = useState(String(initial?.monto ?? ""));
   const [fecha, setFecha] = useState(initial?.fecha ?? defaultFecha(weekStart, weekEnd));
   const [nota, setNota] = useState(initial?.nota ?? "");
@@ -218,7 +221,7 @@ function AdelantoForm({ empleado, initial, weekStart, weekEnd, saving, run, onCa
         onSaved();
       } else {
         const j = await res.json().catch(() => ({}));
-        toast.error(j.error ?? t("errorAdelanto"));
+        toast.error(translateApiError(te, j, t("errorAdelanto")));
       }
     } catch {
       toast.error(t("errorAdelanto"));

@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { useSavingAction } from "@/hooks/useSavingAction";
+import { translateApiError } from "@/lib/error-i18n";
 
 interface Profile {
   id: string;
@@ -17,6 +18,7 @@ interface Profile {
 export function UsuariosClient({ currentUserId }: { currentUserId: string }) {
   const t = useTranslations("usuarios");
   const tc = useTranslations("common");
+  const te = useTranslations("errors");
   const [users, setUsers] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
   // Tracks every row currently saving, not just the last one - two rows can
@@ -47,7 +49,7 @@ export function UsuariosClient({ currentUserId }: { currentUserId: string }) {
         toast.success(t("rolActualizado"));
       } else {
         const j = await res.json();
-        toast.error(j.error ?? "Error al actualizar");
+        toast.error(translateApiError(te, j, t("errorActualizar")));
       }
     } finally {
       setSavingUserIds(prev => {

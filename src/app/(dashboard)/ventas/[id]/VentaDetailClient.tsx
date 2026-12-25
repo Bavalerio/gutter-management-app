@@ -12,6 +12,7 @@ import { PHYSICAL_ITEM_TYPES } from "@/modules/sales/item-types";
 import type { InventoryItem } from "@/modules/inventory/types";
 import { useSavingAction } from "@/hooks/useSavingAction";
 import { IconButton } from "@/components/ui/IconButton";
+import { translateApiError } from "@/lib/error-i18n";
 
 const ESTADO_COLORS: Record<VentaEstado, string> = {
   pendiente: "text-yellow-700 bg-yellow-50 border-yellow-200",
@@ -73,6 +74,7 @@ interface Props {
 export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Props) {
   const t = useTranslations("ventas");
   const tc = useTranslations("common");
+  const te = useTranslations("errors");
   const ti = useTranslations("inventario");
   const router = useRouter();
   const [venta, setVenta]       = useState(initial);
@@ -161,7 +163,7 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
         router.refresh();
       } else {
         const j = await res.json();
-        toast.error(j.error ?? t("errorCambiarEstado"));
+        toast.error(translateApiError(te, j, t("errorCambiarEstado")));
       }
     } catch {
       toast.error(t("errorCambiarEstado"));
@@ -184,7 +186,7 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
         await Promise.all([reloadVenta(), reloadAuditLog()]);
         router.refresh();
       } else {
-        toast.error(j.error ?? t("errorConvertir"));
+        toast.error(translateApiError(te, j, t("errorConvertir")));
       }
     } catch {
       toast.error(t("errorConvertir"));
@@ -230,7 +232,7 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
         router.refresh();
       } else {
         const j = await res.json();
-        toast.error(j.error ?? t("errorGuardar"));
+        toast.error(translateApiError(te, j, t("errorGuardar")));
       }
     } catch {
       toast.error(t("errorGuardar"));
@@ -260,7 +262,7 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
         router.refresh();
       } else {
         const j = await res.json();
-        toast.error(j.error ?? t("errorGuardar"));
+        toast.error(translateApiError(te, j, t("errorGuardar")));
       }
     } catch {
       toast.error(t("errorGuardar"));
@@ -299,7 +301,7 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
         router.refresh();
       } else {
         const j = await res.json();
-        toast.error(j.error ?? t("errorAgregarLinea"));
+        toast.error(translateApiError(te, j, t("errorAgregarLinea")));
       }
     } catch {
       toast.error(t("errorAgregarLinea"));

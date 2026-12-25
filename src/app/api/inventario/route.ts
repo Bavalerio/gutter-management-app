@@ -3,12 +3,13 @@ import { requireAuth } from "@/lib/require-auth";
 import { db, schema } from "@/db";
 import { asc } from "drizzle-orm";
 import type { InventoryItem } from "@/modules/inventory";
+import { apiError } from "@/lib/api-error";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   const user = await requireAuth();
-  if (!user) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  if (!user) return apiError("UNAUTHORIZED", 401);
 
   const rows = await db
     .select()

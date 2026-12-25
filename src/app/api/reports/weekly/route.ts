@@ -5,6 +5,7 @@ import nodemailer from "nodemailer";
 import { calcularNominaSemana } from "@/modules/personal/calculos";
 import { resumenReporteSemanal } from "@/modules/personal/reporte-semanal";
 import { fetchAdelantosSemana } from "@/modules/personal";
+import { apiError } from "@/lib/api-error";
 import { renderReporteSemanalHtml } from "@/modules/personal/reporte-semanal-html";
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
@@ -102,15 +103,12 @@ async function sendGmail(opts: {
 
 export async function GET(req: NextRequest) {
   if (!isAuthorized(req)) {
-    return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+    return apiError("UNAUTHORIZED", 401);
   }
 
   const mailSettings = readMailConfig();
   if (mailSettings.missing) {
-    return NextResponse.json(
-      { error: `Falta configurar variables de entorno de correo: ${mailSettings.missing.join(", ")}` },
-      { status: 500 },
-    );
+    return apiError("MAIL_NOT_CONFIGURED", 500, { vars: mailSettings.missing.join(", ") });
   }
   const mail = mailSettings.config;
 

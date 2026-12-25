@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { IconButton } from "@/components/ui/IconButton";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import type { InventoryItemType } from "@/modules/inventory";
+import { translateApiError } from "@/lib/error-i18n";
 
 interface Props {
   type: InventoryItemType;
@@ -18,6 +19,7 @@ interface Props {
 export function DeleteButton({ type, id, name, onDeleted }: Props) {
   const t = useTranslations("inventario");
   const tc = useTranslations("common");
+  const te = useTranslations("errors");
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -34,7 +36,7 @@ export function DeleteButton({ type, id, name, onDeleted }: Props) {
         onDeleted();
       } else {
         const j = await res.json().catch(() => ({}));
-        toast.error(j.error ?? t("errorEliminar"));
+        toast.error(translateApiError(te, j, t("errorEliminar")));
       }
     } catch {
       toast.error(t("errorEliminar"));

@@ -1,5 +1,6 @@
 import { db, schema } from "@/db";
 import { eq, desc, gte, lte, and, sql, ilike, or } from "drizzle-orm";
+import { AppError } from "@/lib/errors";
 import type { DbExecutor } from "@/db/executor";
 import { PHYSICAL_ITEM_TYPES } from "./item-types";
 import type {
@@ -101,7 +102,7 @@ export async function updateSaleHeader(
     notas:          schema.ventas.notas,
   }).from(schema.ventas).where(eq(schema.ventas.id, ventaId)).limit(1);
 
-  if (!current[0]) throw new Error("Factura no encontrada");
+  if (!current[0]) throw new AppError("INVOICE_NOT_FOUND");
 
   await db.update(schema.ventas).set(changes).where(eq(schema.ventas.id, ventaId));
 
@@ -133,7 +134,7 @@ export async function updateItemPrice(
     descripcion:     schema.ventaItems.descripcion,
   }).from(schema.ventaItems).where(eq(schema.ventaItems.id, itemId)).limit(1);
 
-  if (!item[0]) throw new Error("Item no encontrado");
+  if (!item[0]) throw new AppError("ITEM_NOT_FOUND");
 
   await db.update(schema.ventaItems)
     .set({ precio_unitario: String(newPrice) })
@@ -198,8 +199,8 @@ export async function updateVentaEstado(
 ): Promise<void> {
   const current = await db.select({ estado: schema.ventas.estado })
     .from(schema.ventas).where(eq(schema.ventas.id, ventaId)).limit(1);
-  if (!current[0]) throw new Error("Factura no encontrada");
-  if (current[0].estado === "anulada") throw new Error("No se puede cambiar el estado de una factura anulada");
+  if (!current[0]) throw new AppError("INVOICE_NOT_FOUND");
+  if (current[0].estado === "anulada") throw new AppError("INVOICE_VOIDED_STATE");
 
   await db.update(schema.ventas).set({ estado }).where(eq(schema.ventas.id, ventaId));
 
@@ -225,20 +226,20 @@ export async function addVentaItem(
       .where(eq(schema.ventas.id, ventaId))
       .for("update");
 
-    if (!venta) throw new Error("Factura no encontrada");
-    if (venta.anulada) throw new Error("No se puede modificar una factura anulada");
+    if (!venta) throw new AppError("INVOICE_NOT_FOUND");
+    if (venta.anulada) throw new AppError("INVOICE_VOIDED_EDIT");
 
     const physical = PHYSICAL_ITEM_TYPES.includes(item.item_type as (typeof PHYSICAL_ITEM_TYPES)[number]);
     let itemId: string | null = null;
 
     if (physical) {
-      if (!item.item_id) throw new Error("Seleccione un artículo del inventario para este tipo de línea");
+      if (!item.item_id) throw new AppError("MATERIAL_REQUIRED");
 
       const [stock] = await tx.select({ categoria: schema.inventoryItems.categoria })
         .from(schema.inventoryItems)
         .where(eq(schema.inventoryItems.id, item.item_id))
         .for("update");
-      if (!stock || stock.categoria !== item.item_type) throw new Error("El artículo no corresponde al tipo de línea");
+      if (!stock || stock.categoria !== item.item_type) throw new AppError("MATERIAL_TYPE_MISMATCH");
       itemId = item.item_id;
 
       // A proforma is a quote: stock is taken when it is converted into an invoice.
@@ -253,7 +254,7 @@ export async function addVentaItem(
             sql`${schema.inventoryItems.cantidad} >= ${item.cantidad}`,
           ))
           .returning({ id: schema.inventoryItems.id });
-        if (updated.length === 0) throw new Error(`Stock insuficiente para ${item.item_type} ID: ${itemId}`);
+        if (updated.length === 0) throw new AppError("STOCK_INSUFFICIENT", { tipo: item.item_type, id: itemId });
       }
     }
 

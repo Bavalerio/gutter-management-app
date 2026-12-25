@@ -2,6 +2,7 @@ import { db, schema } from "@/db";
 import { eq, desc } from "drizzle-orm";
 import type { Contrato, ContratoAuditEntry, ContratoEstado, CreateContratoInput, UpdateContratoInput } from "./types";
 import { diffContrato } from "./diff";
+import { AppError } from "@/lib/errors";
 
 function toContrato(row: typeof schema.contratos.$inferSelect): Contrato {
   return {
@@ -75,8 +76,8 @@ export async function createContrato(input: CreateContratoInput): Promise<Contra
 export async function updateContrato(id: string, input: UpdateContratoInput, userId: string): Promise<Contrato> {
   return db.transaction(async tx => {
     const [current] = await tx.select().from(schema.contratos).where(eq(schema.contratos.id, id)).for("update");
-    if (!current) throw new Error("Contrato no encontrado");
-    if (current.estado !== "borrador") throw new Error("Solo se pueden editar contratos en borrador");
+    if (!current) throw new AppError("CONTRACT_NOT_FOUND");
+    if (current.estado !== "borrador") throw new AppError("CONTRACT_NOT_DRAFT");
 
     const changes = diffContrato(toContrato(current), input);
 
@@ -109,7 +110,7 @@ export async function updateContrato(id: string, input: UpdateContratoInput, use
 export async function updateContratoEstado(id: string, estado: ContratoEstado, userId: string): Promise<void> {
   await db.transaction(async tx => {
     const [current] = await tx.select({ estado: schema.contratos.estado }).from(schema.contratos).where(eq(schema.contratos.id, id)).for("update");
-    if (!current) throw new Error("Contrato no encontrado");
+    if (!current) throw new AppError("CONTRACT_NOT_FOUND");
     if (current.estado === estado) return;
 
     await tx.update(schema.contratos).set({ estado }).where(eq(schema.contratos.id, id));

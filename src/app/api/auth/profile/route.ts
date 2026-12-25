@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { updateProfile } from "@/modules/auth";
 import type { Pais } from "@/modules/auth";
+import { apiError, errorResponse } from "@/lib/api-error";
 
 export async function PATCH(req: NextRequest) {
   const { userId } = await auth();
-  if (!userId) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  if (!userId) return apiError("UNAUTHORIZED", 401);
 
   const body = await req.json() as { full_name?: string; pais_default?: Pais };
 
@@ -16,6 +17,6 @@ export async function PATCH(req: NextRequest) {
     if (Object.keys(patch).length > 0) await updateProfile(userId, patch);
     return NextResponse.json({ ok: true });
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 400 });
+    return errorResponse(e, 400);
   }
 }
