@@ -50,7 +50,9 @@
     "tipo": "Tipo",
     "volver": "Volver",
     "confirmar": "Confirmar",
-    "cantidad": "Cantidad"
+    "cantidad": "Cantidad",
+    "cerrar": "Cerrar",
+    "limpiarBusqueda": "Limpiar búsqueda"
   },
   "dashboard": {
     "title": "Inicio",
@@ -141,7 +143,8 @@
       "item_precio_unitario": "Precio unitario",
       "item_agregado": "Línea agregada",
       "anulada": "Factura anulada",
-      "estado": "Estado de pago"
+      "estado": "Estado de pago",
+      "tipo": "Tipo de documento"
     },
     "itemTypes": {
       "servicio": "Servicio",
@@ -155,7 +158,34 @@
       "tornillo": "Tornillo",
       "duretane": "Duretane",
       "otro_material": "Otro material"
-    }
+    },
+    "motivoObligatorio": "El motivo es obligatorio",
+    "facturaAnulada": "Factura {numero} anulada",
+    "errorAnular": "Error al anular",
+    "tipoCambio": "Tipo de cambio (₡ por $1)",
+    "tipoCambioBccr": "Tipo de cambio de venta del BCCR. Puede ajustarlo; los precios del inventario (en colones) se convierten con este valor.",
+    "tipoCambioAyuda": "Los precios del inventario están en colones y se convierten con este valor.",
+    "tipoCambioRequerido": "Indique el tipo de cambio para vender en dólares",
+    "anularFactura": "Anular factura {numero}",
+    "anularProforma": "Anular proforma {numero}",
+    "anularAdvertencia": "Esta acción es irreversible. Se revertirá el stock y se registrará un egreso de compensación en finanzas.",
+    "anularProformaAdvertencia": "Use esto cuando la proforma no procedió. Es irreversible; no se mueve inventario ni finanzas porque una proforma aún no los afecta.",
+    "motivoRequeridoLabel": "Motivo (requerido)",
+    "motivoPlaceholder": "Ej: Error en productos registrados, cliente canceló pedido...",
+    "confirmarAnulacion": "Confirmar anulación",
+    "proformaAnulada": "Proforma anulada",
+    "tipoDocumento": "Documento",
+    "proformaSinPago": "Proforma (aún sin pago)",
+    "convertirEnFactura": "Convertir en factura",
+    "convertirTitulo": "Convertir proforma {numero} en factura",
+    "convertirDesc": "Se descontará el inventario, se registrará el ingreso en finanzas y se asignará un número de factura nuevo. Si no hay stock suficiente, no se convertirá.",
+    "convertirConfirmar": "Convertir",
+    "proformaConvertida": "Proforma convertida en factura {numero}",
+    "errorConvertir": "Error al convertir la proforma",
+    "guardarProforma": "Guardar proforma",
+    "proformaGuardada": "Proforma guardada correctamente",
+    "errorGuardarProforma": "Error al guardar la proforma",
+    "quitarLinea": "Quitar línea"
   },
   "inventario": {
     "title": "Inventario",
@@ -206,7 +236,11 @@
     "calibreOpc": "Calibre (opcional)",
     "tamanoOpc": "Tamaño (pulg., opcional)",
     "longitudOpc": "Longitud (m, opcional)",
-    "disponible": "disp."
+    "disponible": "disp.",
+    "eliminarTitulo": "Eliminar \"{nombre}\"",
+    "eliminarDesc": "Esta acción no se puede deshacer.",
+    "eliminado": "\"{nombre}\" eliminado",
+    "errorEliminar": "Error al eliminar"
   },
   "finanzas": {
     "title": "Finanzas",
@@ -217,7 +251,8 @@
     "registrarMovimiento": "Registrar movimiento",
     "categoria": "Categoría",
     "sinCategoria": "Sin categoría",
-    "registrar": "Registrar"
+    "registrar": "Registrar",
+    "movimientoRegistrado": "Movimiento registrado"
   },
   "personal": {
     "title": "Personal",
@@ -255,7 +290,14 @@
     "adelantosNoConfirmados": "No se pudo confirmar si hay adelantos registrados esta semana.",
     "cargandoAdelantos": "Cargando los adelantos de esta semana…",
     "adelantoOtraMonedaTooltip": "Este empleado tiene un adelanto registrado en otra moneda; no se descuenta de este pago.",
-    "adelantosOtraMonedaNota": "Adelantos ya pagados en otra moneda (no descontados de este total):"
+    "adelantosOtraMonedaNota": "Adelantos ya pagados en otra moneda (no descontados de este total):",
+    "semanaAnterior": "Semana anterior",
+    "semanaSiguiente": "Semana siguiente",
+    "diaCompleto": "Día completo",
+    "medioDia": "Medio día",
+    "ausente": "Ausente",
+    "eliminarEmpleadoTitulo": "Eliminar a {nombre}",
+    "eliminarAdelantoTitulo": "Eliminar adelanto"
   },
   "contratos": {
     "title": "Contratos",
@@ -282,7 +324,29 @@
     "sinId": "— Sin ID —",
     "dimex": "DIMEX",
     "idNumero": "N.° de identificación",
-    "nombreCliente": "Nombre del cliente"
+    "nombreCliente": "Nombre del cliente",
+    "estadoActualizado": "Estado actualizado",
+    "errorActualizarEstado": "Error al actualizar estado",
+    "editarContrato": "Editar contrato {numero}",
+    "contratoActualizado": "Contrato actualizado",
+    "errorActualizar": "Error al actualizar el contrato",
+    "guardarCambios": "Guardar cambios",
+    "historialCambios": "Historial de cambios",
+    "sinCambios": "Aún no hay cambios registrados.",
+    "usuarioDesconocido": "Usuario desconocido",
+    "campoLabels": {
+      "cliente_nombre": "Nombre del cliente",
+      "cliente_id_tipo": "Tipo de identificación",
+      "cliente_id_numero": "N.° de identificación",
+      "descripcion": "Descripción del servicio",
+      "monto": "Monto",
+      "moneda": "Moneda",
+      "pais": "País",
+      "fecha_inicio": "Fecha de inicio",
+      "fecha_fin": "Fecha de fin",
+      "condiciones": "Condiciones de pago",
+      "estado": "Estado"
+    }
   },
   "clientes": {
     "title": "Clientes",
@@ -303,7 +367,12 @@
     "errorGuardar": "Error al guardar el cliente",
     "desactivado": "Cliente desactivado",
     "errorDesactivar": "Error al desactivar el cliente",
-    "sinNombre": "Sin nombre"
+    "sinNombre": "Sin nombre",
+    "verEditarCliente": "Ver y editar cliente",
+    "desactivarCliente": "Desactivar cliente",
+    "desactivarTitulo": "Desactivar a {nombre}",
+    "desactivarDesc": "El cliente dejará de aparecer en la lista. Sus facturas se conservan.",
+    "desactivarConfirmar": "Desactivar"
   },
   "configuracion": {
     "title": "Configuración",
@@ -315,7 +384,9 @@
     "guardarPerfil": "Guardar perfil",
     "administracion": "Administración",
     "gestionarUsuarios": "Gestionar usuarios",
-    "idioma": "Idioma"
+    "idioma": "Idioma",
+    "perfilActualizado": "Perfil actualizado",
+    "errorGuardarPerfil": "Error al guardar el perfil"
   },
   "usuarios": {
     "title": "Gestión de usuarios",

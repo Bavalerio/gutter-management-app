@@ -1,6 +1,7 @@
 import { db, schema } from "@/db";
 import { eq, desc } from "drizzle-orm";
-import type { Contrato, ContratoEstado, CreateContratoInput } from "./types";
+import type { Contrato, ContratoAuditEntry, ContratoEstado, CreateContratoInput, UpdateContratoInput } from "./types";
+import { diffContrato } from "./diff";
 
 function toContrato(row: typeof schema.contratos.$inferSelect): Contrato {
   return {
@@ -71,9 +72,66 @@ export async function createContrato(input: CreateContratoInput): Promise<Contra
   return toContrato(rows[0]);
 }
 
-export async function updateContratoEstado(id: string, estado: ContratoEstado): Promise<void> {
-  await db
-    .update(schema.contratos)
-    .set({ estado })
-    .where(eq(schema.contratos.id, id));
+export async function updateContrato(id: string, input: UpdateContratoInput, userId: string): Promise<Contrato> {
+  return db.transaction(async tx => {
+    const [current] = await tx.select().from(schema.contratos).where(eq(schema.contratos.id, id)).for("update");
+    if (!current) throw new Error("Contrato no encontrado");
+    if (current.estado !== "borrador") throw new Error("Solo se pueden editar contratos en borrador");
+
+    const changes = diffContrato(toContrato(current), input);
+
+    const [row] = await tx
+      .update(schema.contratos)
+      .set({
+        cliente_nombre:    input.cliente_nombre,
+        cliente_id_tipo:   input.cliente_id_tipo ?? null,
+        cliente_id_numero: input.cliente_id_numero ?? null,
+        descripcion:       input.descripcion,
+        monto:             String(input.monto),
+        moneda:            input.moneda,
+        pais:              input.pais,
+        fecha_inicio:      input.fecha_inicio ?? null,
+        fecha_fin:         input.fecha_fin ?? null,
+        condiciones:       input.condiciones ?? null,
+      })
+      .where(eq(schema.contratos.id, id))
+      .returning();
+
+    if (changes.length > 0) {
+      await tx.insert(schema.contratoAuditLog).values(
+        changes.map(c => ({ contrato_id: id, modificado_por: userId, ...c })),
+      );
+    }
+    return toContrato(row);
+  });
+}
+
+export async function updateContratoEstado(id: string, estado: ContratoEstado, userId: string): Promise<void> {
+  await db.transaction(async tx => {
+    const [current] = await tx.select({ estado: schema.contratos.estado }).from(schema.contratos).where(eq(schema.contratos.id, id)).for("update");
+    if (!current) throw new Error("Contrato no encontrado");
+    if (current.estado === estado) return;
+
+    await tx.update(schema.contratos).set({ estado }).where(eq(schema.contratos.id, id));
+    await tx.insert(schema.contratoAuditLog).values({
+      contrato_id: id,
+      modificado_por: userId,
+      campo: "estado",
+      valor_anterior: current.estado,
+      valor_nuevo: estado,
+    });
+  });
+}
+
+export async function fetchContratoAuditLog(contratoId: string): Promise<ContratoAuditEntry[]> {
+  const rows = await db.query.contratoAuditLog.findMany({
+    with: { profiles: { columns: { full_name: true } } },
+    where: eq(schema.contratoAuditLog.contrato_id, contratoId),
+    orderBy: [desc(schema.contratoAuditLog.modificado_at)],
+  });
+  return rows.map(r => ({
+    ...r,
+    modificado_at: r.modificado_at.toISOString(),
+    profiles: r.profiles ?? null,
+  }));
 }

@@ -44,6 +44,21 @@ function DashboardSkeleton() {
   );
 }
 
+const STOCK_CATEGORIES = [
+  "laminas", "canoas", "bajantes", "cumbreras", "conos", "tornillos", "duretanes", "otros_materiales",
+] as const;
+
+const INVENTORY_LABEL_KEYS = {
+  laminas: "laminas",
+  canoas: "canoas",
+  bajantes: "bajantes",
+  cumbreras: "cumbreras",
+  conos: "conos",
+  tornillos: "tornillos",
+  duretanes: "duretanes",
+  otros_materiales: "otros",
+} as const;
+
 export function DashboardClient() {
   const t = useTranslations("dashboard");
   const ti = useTranslations("inventario");
@@ -68,8 +83,9 @@ export function DashboardClient() {
   }
 
   const { inventory, finance, low_stock_alerts, recent_sales_count } = data;
-  const totalInventory = inventory.laminas.total + inventory.tornillos.total + inventory.duretanes.total;
-  const totalAlerts = inventory.laminas.low_stock + inventory.tornillos.low_stock + inventory.duretanes.low_stock;
+  const stockCategories = STOCK_CATEGORIES.map(key => ({ key, ...inventory[key] }));
+  const totalInventory = stockCategories.reduce((sum, c) => sum + c.total, 0);
+  const totalAlerts = stockCategories.reduce((sum, c) => sum + c.low_stock, 0);
 
   return (
     <div className="space-y-6">
@@ -155,27 +171,15 @@ export function DashboardClient() {
       <div className="card p-5">
         <h3 className="text-sm font-semibold text-gray-700 mb-4">{t("resumenInventario")}</h3>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-          <div>
-            <p className="text-gray-500 mb-1">{ti("laminas")}</p>
-            <p className="font-semibold text-gray-900">{inventory.laminas.total} {t("unidades")}</p>
-            {inventory.laminas.low_stock > 0 && (
-              <p className="text-amber-600 text-xs">{t("enBajoStock", { count: inventory.laminas.low_stock })}</p>
-            )}
-          </div>
-          <div>
-            <p className="text-gray-500 mb-1">{ti("tornillos")}</p>
-            <p className="font-semibold text-gray-900">{inventory.tornillos.total} {t("unidades")}</p>
-            {inventory.tornillos.low_stock > 0 && (
-              <p className="text-amber-600 text-xs">{t("enBajoStock", { count: inventory.tornillos.low_stock })}</p>
-            )}
-          </div>
-          <div>
-            <p className="text-gray-500 mb-1">{ti("duretanes")}</p>
-            <p className="font-semibold text-gray-900">{inventory.duretanes.total} {t("unidades")}</p>
-            {inventory.duretanes.low_stock > 0 && (
-              <p className="text-amber-600 text-xs">{t("enBajoStock", { count: inventory.duretanes.low_stock })}</p>
-            )}
-          </div>
+          {stockCategories.map(c => (
+            <div key={c.key}>
+              <p className="text-gray-500 mb-1">{ti(INVENTORY_LABEL_KEYS[c.key])}</p>
+              <p className="font-semibold text-gray-900">{c.total} {t("unidades")}</p>
+              {c.low_stock > 0 && (
+                <p className="text-amber-600 text-xs">{t("enBajoStock", { count: c.low_stock })}</p>
+              )}
+            </div>
+          ))}
           <div>
             <p className="text-gray-500 mb-1">{ti("herramientas")}</p>
             <p className="font-semibold text-gray-900">{inventory.herramientas.total} {t("unidades")}</p>

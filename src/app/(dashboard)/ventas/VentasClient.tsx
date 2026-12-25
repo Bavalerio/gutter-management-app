@@ -139,13 +139,16 @@ function FilterBar({ filters }: { filters: SaleFilters }) {
 // ── Void modal ────────────────────────────────────────────────────────────────
 function AnularModal({
   factura,
+  esProforma,
   onConfirm,
   onCancel,
 }: {
   factura: string;
+  esProforma: boolean;
   onConfirm: (motivo: string) => void;
   onCancel: () => void;
 }) {
+  const t = useTranslations("ventas");
   const tc = useTranslations("common");
   const [motivo, setMotivo] = useState("");
   return (
@@ -153,17 +156,16 @@ function AnularModal({
       <div className="card w-full max-w-sm p-6 space-y-4 max-h-[80vh] overflow-y-auto">
         <div className="flex items-center gap-2">
           <Ban size={18} className="text-red-500" />
-          <h3 className="font-semibold text-gray-900">Anular factura {factura}</h3>
+          <h3 className="font-semibold text-gray-900">{t(esProforma ? "anularProforma" : "anularFactura", { numero: factura })}</h3>
         </div>
         <p className="text-sm text-gray-500">
-          Esta acción es irreversible. Se revertirá el stock y se registrará un egreso de
-          compensación en finanzas.
+          {t(esProforma ? "anularProformaAdvertencia" : "anularAdvertencia")}
         </p>
         <div>
-          <label className="label">Motivo (requerido)</label>
+          <label className="label">{t("motivoRequeridoLabel")}</label>
           <textarea
             className="input h-20 resize-none"
-            placeholder="Ej: Error en productos registrados, cliente canceló pedido..."
+            placeholder={t("motivoPlaceholder")}
             value={motivo}
             onChange={e => setMotivo(e.target.value)}
             autoFocus
@@ -175,12 +177,12 @@ function AnularModal({
           </button>
           <button
             onClick={() => {
-              if (!motivo.trim()) { toast.error("El motivo es obligatorio"); return; }
+              if (!motivo.trim()) { toast.error(t("motivoObligatorio")); return; }
               onConfirm(motivo.trim());
             }}
             className="flex-1 px-4 py-2 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700 transition-colors"
           >
-            Confirmar anulación
+            {t("confirmarAnulacion")}
           </button>
         </div>
       </div>
@@ -208,11 +210,11 @@ export function VentasClient({ ventas, filters }: { ventas: Venta[]; filters: Sa
     setVoidTarget(null);
 
     if (res.ok) {
-      toast.success(`Factura ${voidTarget.numero_factura} anulada`);
+      toast.success(t(voidTarget.tipo === "proforma" ? "proformaAnulada" : "facturaAnulada", { numero: voidTarget.numero_factura }));
       router.refresh();
     } else {
       const j = await res.json();
-      toast.error(j.error ?? "Error al anular");
+      toast.error(j.error ?? t("errorAnular"));
     }
   }
 
@@ -290,7 +292,7 @@ export function VentasClient({ ventas, filters }: { ventas: Venta[]; filters: Sa
                         <button
                           onClick={() => setVoidTarget(v)}
                           className="text-xs text-red-500 hover:text-red-700 hover:underline transition-colors"
-                          title="Anular factura"
+                          title={t(v.tipo === "proforma" ? "anularProforma" : "anularFactura", { numero: v.numero_factura })}
                         >
                           {t("anular")}
                         </button>
@@ -307,6 +309,7 @@ export function VentasClient({ ventas, filters }: { ventas: Venta[]; filters: Sa
       {voidTarget && (
         <AnularModal
           factura={voidTarget.numero_factura}
+          esProforma={voidTarget.tipo === "proforma"}
           onConfirm={loading ? () => {} : handleVoid}
           onCancel={() => setVoidTarget(null)}
         />

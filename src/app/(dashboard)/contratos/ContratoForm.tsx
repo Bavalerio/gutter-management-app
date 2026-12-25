@@ -6,8 +6,10 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { useSavingAction } from "@/hooks/useSavingAction";
+import type { Contrato } from "@/modules/contratos";
 
-export function NuevoContratoForm() {
+export function ContratoForm({ contrato }: { contrato?: Contrato }) {
+  const isEditing = !!contrato;
   const t = useTranslations("contratos");
   const tc = useTranslations("common");
   const tcl = useTranslations("clientes");
@@ -15,16 +17,16 @@ export function NuevoContratoForm() {
   const { saving, run } = useSavingAction();
   const [navigating, setNavigating] = useState(false);
 
-  const [cliente, setCliente] = useState("");
-  const [idTipo, setIdTipo] = useState("");
-  const [idNumero, setIdNumero] = useState("");
-  const [descripcion, setDescripcion] = useState("");
-  const [monto, setMonto] = useState("");
-  const [moneda, setMoneda] = useState("CRC");
-  const [pais, setPais] = useState("CR");
-  const [fechaInicio, setFechaInicio] = useState("");
-  const [fechaFin, setFechaFin] = useState("");
-  const [condiciones, setCondiciones] = useState("");
+  const [cliente, setCliente] = useState(contrato?.cliente_nombre ?? "");
+  const [idTipo, setIdTipo] = useState(contrato?.cliente_id_tipo ?? "");
+  const [idNumero, setIdNumero] = useState(contrato?.cliente_id_numero ?? "");
+  const [descripcion, setDescripcion] = useState(contrato?.descripcion ?? "");
+  const [monto, setMonto] = useState(contrato ? String(contrato.monto) : "");
+  const [moneda, setMoneda] = useState(contrato?.moneda ?? "CRC");
+  const [pais, setPais] = useState(contrato?.pais ?? "CR");
+  const [fechaInicio, setFechaInicio] = useState(contrato?.fecha_inicio ?? "");
+  const [fechaFin, setFechaFin] = useState(contrato?.fecha_fin ?? "");
+  const [condiciones, setCondiciones] = useState(contrato?.condiciones ?? "");
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -35,8 +37,8 @@ export function NuevoContratoForm() {
 
     try {
       const res = await run(() =>
-        fetch("/api/contratos", {
-          method: "POST",
+        fetch(isEditing ? `/api/contratos/${contrato.id}` : "/api/contratos", {
+          method: isEditing ? "PUT" : "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             cliente_nombre:    cliente.trim(),
@@ -54,16 +56,16 @@ export function NuevoContratoForm() {
       );
 
       if (res.ok) {
-        toast.success(t("contratoCreado"));
+        toast.success(t(isEditing ? "contratoActualizado" : "contratoCreado"));
         setNavigating(true);
         router.push("/contratos");
         router.refresh();
       } else {
         const j = await res.json();
-        toast.error(j.error ?? t("errorCrear"));
+        toast.error(j.error ?? t(isEditing ? "errorActualizar" : "errorCrear"));
       }
     } catch {
-      toast.error(t("errorCrear"));
+      toast.error(t(isEditing ? "errorActualizar" : "errorCrear"));
     }
   }
 
@@ -156,12 +158,12 @@ export function NuevoContratoForm() {
       </div>
 
       <div className="flex gap-3">
-        <button type="button" onClick={() => router.back()} className="btn-secondary flex-1" disabled={saving || navigating}>
+        <button type="button" onClick={() => router.push("/contratos")} className="btn-secondary flex-1" disabled={saving || navigating}>
           {tc("cancelar")}
         </button>
         <button type="submit" className="btn-primary flex-1 inline-flex items-center justify-center gap-2" disabled={saving || navigating}>
           {(saving || navigating) && <Loader2 size={16} className="animate-spin" />}
-          {saving || navigating ? t("creando") : t("crearContrato")}
+          {saving || navigating ? (isEditing ? tc("guardando") : t("creando")) : t(isEditing ? "guardarCambios" : "crearContrato")}
         </button>
       </div>
     </form>

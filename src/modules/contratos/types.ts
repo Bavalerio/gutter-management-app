@@ -19,6 +19,19 @@ export interface Contrato {
   created_at: string;
 }
 
+export type UpdateContratoInput = Omit<CreateContratoInput, "created_by">;
+
+export interface ContratoAuditEntry {
+  id: string;
+  contrato_id: string;
+  modificado_por: string | null;
+  modificado_at: string;
+  campo: string;
+  valor_anterior: string | null;
+  valor_nuevo: string | null;
+  profiles: { full_name: string | null } | null;
+}
+
 export interface CreateContratoInput {
   cliente_nombre: string;
   cliente_id_tipo?: string;

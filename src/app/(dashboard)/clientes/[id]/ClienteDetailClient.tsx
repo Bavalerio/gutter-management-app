@@ -116,10 +116,15 @@ export function ClienteDetailClient({ cliente }: { cliente: Cliente }) {
           />
         </div>
 
-        <button type="submit" className="btn-primary w-full inline-flex items-center justify-center gap-2" disabled={saving}>
-          {saving && <Loader2 size={16} className="animate-spin" />}
-          {saving ? tc("guardando") : tc("guardar")}
-        </button>
+        <div className="flex gap-3">
+          <button type="button" onClick={() => router.push("/clientes")} className="btn-secondary flex-1" disabled={saving}>
+            {tc("cancelar")}
+          </button>
+          <button type="submit" className="btn-primary flex-1 inline-flex items-center justify-center gap-2" disabled={saving}>
+            {saving && <Loader2 size={16} className="animate-spin" />}
+            {saving ? tc("guardando") : tc("guardar")}
+          </button>
+        </div>
       </form>
     </div>
   );
