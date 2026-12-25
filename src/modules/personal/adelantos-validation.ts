@@ -7,10 +7,9 @@ import { z } from "zod";
 /** NUMERIC(12,2) upper bound. */
 const MONTO_MAX = 9_999_999_999.99;
 
-const fechaSchema = z.string().date("Fecha inválida, use YYYY-MM-DD");
+const fechaSchema = z.iso.date("Fecha inválida, use YYYY-MM-DD");
 const montoSchema = z
-  .number({ required_error: "El monto es requerido", invalid_type_error: "El monto debe ser un número" })
-  .finite("El monto debe ser un número")
+  .number({ error: issue => (issue.input === undefined ? "El monto es requerido" : "El monto debe ser un número") })
   .positive("El monto debe ser mayor a 0")
   .max(MONTO_MAX, "El monto excede el máximo permitido");
 const monedaSchema = z.enum(["CRC", "USD"]);
@@ -21,7 +20,7 @@ const notaSchema = z
   .max(500, "La nota no puede exceder 500 caracteres")
   .nullable()
   .transform(v => (v === "" ? null : v));
-const uuidSchema = z.string().uuid("Identificador inválido");
+const uuidSchema = z.uuid("Identificador inválido");
 
 /**
  * POST body. `moneda`/`pais` are always taken from the employee; they may be

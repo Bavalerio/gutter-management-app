@@ -1,0 +1,48 @@
+name: Weekly report (manual run)
+
+# Scheduling is done by Vercel Cron (see vercel.json). This workflow only lets you
+# trigger the same endpoint by hand to check that the report is generated and emailed.
+# Running it sends the real email to REPORT_RECIPIENTS and updates the stored report.
+
+on:
+  workflow_dispatch:
+    inputs:
+      week:
+        description: "Monday of the week to report (YYYY-MM-DD). Leave empty for the previous week."
+        required: false
+        type: string
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate input
+        env:
+          WEEK: ${{ inputs.week }}
+        run: |
+          if [ -n "$WEEK" ]; then
+            if ! echo "$WEEK" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'; then
+              echo "week must look like YYYY-MM-DD" >&2; exit 1
+            fi
+            if [ "$(date -d "$WEEK" +%u)" != "1" ]; then
+              echo "$WEEK is not a Monday" >&2; exit 1
+            fi
+          fi
+
+      - name: Generate and send the report
+        env:
+          WEEK: ${{ inputs.week }}
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          url="$APP_URL/api/reports/weekly"
+          if [ -n "$WEEK" ]; then url="$url?week=$WEEK"; fi
+
+          status=$(curl --silent --show-error --output response.json --write-out '%{http_code}' \
+            -H "Authorization: Bearer $CRON_SECRET" "$url")
+          echo "HTTP $status"
+
+          # Print only non-sensitive fields; amounts and recipients stay out of the logs.
+          jq '{ok, week, ventas, error, recipients: ((.enviado_a // []) | length)}' response.json
+          test "$status" = "200"

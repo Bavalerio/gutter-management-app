@@ -90,6 +90,9 @@ type Detalle = {
 describe("GET /api/reports/weekly", () => {
   beforeEach(() => {
     vi.stubEnv("CRON_SECRET", SECRET);
+    vi.stubEnv("GMAIL_FROM", "sender@example.com");
+    vi.stubEnv("GMAIL_APP_PASSWORD", "app-password");
+    vi.stubEnv("REPORT_RECIPIENTS", "a@example.com, b@example.com");
     state.rows.clear();
     state.upserts.length = 0;
     state.mails.length = 0;
@@ -99,6 +102,24 @@ describe("GET /api/reports/weekly", () => {
   it("returns 401 without the cron secret", async () => {
     const res = await GET(new NextRequest(`http://localhost/api/reports/weekly?week=${WEEK}`));
     expect(res.status).toBe(401);
+    expect(state.upserts).toHaveLength(0);
+  });
+
+  it("uses only environment mail settings and splits recipients", async () => {
+    seed({ ventas: [], personal: [], asistencia: [], adelantos: [] });
+    await runReport();
+    expect(state.mails[0]).toMatchObject({
+      from: "Reportes Control Industrial <sender@example.com>",
+      to: ["a@example.com", "b@example.com"],
+    });
+  });
+
+  it.each(["GMAIL_FROM", "GMAIL_APP_PASSWORD", "REPORT_RECIPIENTS"])("fails fast naming %s when it is not configured", async name => {
+    vi.stubEnv(name, "");
+    const res = await GET(new NextRequest(`http://localhost/api/reports/weekly?week=${WEEK}`, { headers: { authorization: `Bearer ${SECRET}` } }));
+    expect(res.status).toBe(500);
+    expect((await res.json()).error).toContain(name);
+    expect(state.mails).toHaveLength(0);
     expect(state.upserts).toHaveLength(0);
   });
 

@@ -54,7 +54,29 @@ function fmtDate(d: string) {
 
 // ── Gmail sender ──────────────────────────────────────────────────────────────
 
+export interface MailConfig {
+  user: string;
+  pass: string;
+  recipients: string[];
+}
+
+/** Mail settings come only from the environment; there are no built-in fallback addresses. */
+function readMailConfig(): { config: MailConfig; missing?: never } | { config?: never; missing: string[] } {
+  const user = process.env.GMAIL_FROM?.trim();
+  const pass = process.env.GMAIL_APP_PASSWORD?.trim();
+  const recipients = (process.env.REPORT_RECIPIENTS ?? "").split(",").map(e => e.trim()).filter(Boolean);
+
+  const missing = [
+    !user && "GMAIL_FROM",
+    !pass && "GMAIL_APP_PASSWORD",
+    recipients.length === 0 && "REPORT_RECIPIENTS",
+  ].filter((v): v is string => Boolean(v));
+
+  return missing.length > 0 ? { missing } : { config: { user: user!, pass: pass!, recipients } };
+}
+
 async function sendGmail(opts: {
+  mail: MailConfig;
   to: string[];
   subject: string;
   html: string;
@@ -64,13 +86,13 @@ async function sendGmail(opts: {
   const transporter = nodemailer.createTransport({
     service: "gmail",
     auth: {
-      user: process.env.GMAIL_FROM ?? "bryanvale91@gmail.com",
-      pass: process.env.GMAIL_APP_PASSWORD,
+      user: opts.mail.user,
+      pass: opts.mail.pass,
     },
   });
 
   await transporter.sendMail({
-    from:    `Reportes Control Industrial <${process.env.GMAIL_FROM ?? "bryanvale91@gmail.com"}>`,
+    from:    `Reportes Control Industrial <${opts.mail.user}>`,
     to:      opts.to,
     subject: opts.subject,
     html:    opts.html,
@@ -120,6 +142,15 @@ export async function GET(req: NextRequest) {
   if (!isAuthorized(req)) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
+
+  const mailSettings = readMailConfig();
+  if (mailSettings.missing) {
+    return NextResponse.json(
+      { error: `Falta configurar variables de entorno de correo: ${mailSettings.missing.join(", ")}` },
+      { status: 500 },
+    );
+  }
+  const mail = mailSettings.config;
 
   const weekOverride = req.nextUrl.searchParams.get("week") ?? undefined;
   const week = getPreviousWeek(weekOverride);
@@ -382,11 +413,9 @@ export async function GET(req: NextRequest) {
   const filename = `reporte-semana-${week.start}.xlsx`;
 
   // ── Send via Gmail ──
-  const recipients = (process.env.REPORT_RECIPIENTS ?? "bavaleriom@gmail.com")
-    .split(",").map(e => e.trim());
-
   await sendGmail({
-    to:       recipients,
+    mail,
+    to:       mail.recipients,
     subject:  `Reporte Semana del ${week.label}`,
     filename,
     buffer,
@@ -488,6 +517,6 @@ export async function GET(req: NextRequest) {
     adelantos_usd: adelantosUSD,
     balance_crc: balanceCRC,
     balance_usd: balanceUSD,
-    enviado_a: recipients,
+    enviado_a: mail.recipients,
   });
 }
