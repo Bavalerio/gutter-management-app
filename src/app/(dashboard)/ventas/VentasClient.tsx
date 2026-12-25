@@ -180,7 +180,7 @@ function AnularModal({
               if (!motivo.trim()) { toast.error(t("motivoObligatorio")); return; }
               onConfirm(motivo.trim());
             }}
-            className="flex-1 px-4 py-2 rounded-lg bg-red-600 text-white text-sm font-medium hover:bg-red-700 transition-colors"
+            className="flex-1 px-4 py-2 rounded-lg bg-red-600 text-white text-sm font-medium hover:brightness-90 transition-colors"
           >
             {t("confirmarAnulacion")}
           </button>

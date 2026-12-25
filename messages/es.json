@@ -12,7 +12,8 @@
     "mas": "Más",
     "idioma": "Idioma",
     "app-name": "DS Valerio",
-    "app-paragraph": "Negocios de sistemas de control industrial"
+    "app-paragraph": "Negocios de sistemas de control industrial",
+    "tema": "Tema"
   },
   "common": {
     "guardar": "Guardar",
@@ -400,5 +401,11 @@
       "admin": "Admin",
       "member": "Miembro"
     }
+  },
+  "tema": {
+    "titulo": "Tema",
+    "claro": "Claro",
+    "oscuro": "Oscuro",
+    "sistema": "Automático (sistema)"
   }
 }
