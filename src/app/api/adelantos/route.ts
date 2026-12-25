@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import type { ZodError, ZodTypeAny, infer as ZodInfer } from "zod";
+import { z, type ZodError, type ZodType } from "zod";
 import { fetchAdelantosSemana, createAdelanto, updateAdelanto, deleteAdelanto } from "@/modules/personal";
 import {
   adelantosQuerySchema,
@@ -28,14 +28,14 @@ async function requireAdminUser(): Promise<AuthResult> {
 
 function validationError(err: ZodError): NextResponse {
   return NextResponse.json(
-    { error: err.issues[0]?.message ?? "Datos inválidos", details: err.flatten() },
+    { error: err.issues[0]?.message ?? "Datos inválidos", details: z.flattenError(err) },
     { status: 400 },
   );
 }
 
-type Parsed<S extends ZodTypeAny> = { data: ZodInfer<S>; error?: never } | { data?: never; error: NextResponse };
+type Parsed<S extends ZodType> = { data: z.infer<S>; error?: never } | { data?: never; error: NextResponse };
 
-async function parseBody<S extends ZodTypeAny>(req: NextRequest, schema: S): Promise<Parsed<S>> {
+async function parseBody<S extends ZodType>(req: NextRequest, schema: S): Promise<Parsed<S>> {
   let raw: unknown;
   try {
     raw = await req.json();

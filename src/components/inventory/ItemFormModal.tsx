@@ -74,7 +74,7 @@ const schemaOtro = z.object({
 });
 
 function getSchema(type: InventoryItemType) {
-  const schemas: Record<InventoryItemType, z.ZodTypeAny> = {
+  const schemas: Record<InventoryItemType, z.ZodObject> = {
     lamina: schemaLamina, tornillo: schemaTornillo, duretane: schemaDuretane,
     herramienta: schemaHerramienta, canoa: schemaPorMetro, bajante: schemaBajante,
     cumbrera: schemaPorMetro, cono: schemaCono, otro_material: schemaOtro,
