@@ -347,7 +347,8 @@
       "fecha_fin": "Fecha de fin",
       "condiciones": "Condiciones de pago",
       "estado": "Estado"
-    }
+    },
+    "soloAdminFirmado": "Solo un administrador puede cambiar un contrato firmado"
   },
   "clientes": {
     "title": "Clientes",

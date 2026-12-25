@@ -175,6 +175,10 @@ function EmptyState({ label }: { label: string }) {
   return <div className="card p-12 text-center text-gray-400 text-sm">{tInv("sinItems", { tipo: label })}</div>;
 }
 
+const TOOL_STATE_KEYS: Record<string, "estadoBueno" | "estadoRegular" | "estadoDaniado"> = {
+  bueno: "estadoBueno", regular: "estadoRegular", "dañado": "estadoDaniado",
+};
+
 function RowActions({ item, onEdit, onDeleted }: {
   item: InventoryItem;
   onEdit: (i: InventoryItem) => void;
@@ -257,7 +261,7 @@ function InventoryTable({
       <tbody>{items.map(i => (
         <tr key={i.id} className="hover:bg-gray-50">
           <Td className="font-medium">{i.nombre}</Td>
-          <Td><span className={estadoColor(String(a(i, "estado"))) + " inline-flex capitalize"}>{String(a(i, "estado"))}</span></Td>
+          <Td><span className={estadoColor(String(a(i, "estado"))) + " inline-flex capitalize"}>{TOOL_STATE_KEYS[String(a(i, "estado"))] ? tInv(TOOL_STATE_KEYS[String(a(i, "estado"))]) : String(a(i, "estado"))}</span></Td>
           <Td>{i.cantidad}</Td>
           <Td><RowActions item={i} onEdit={onEdit} onDeleted={onDeleted} /></Td>
         </tr>

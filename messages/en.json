@@ -347,7 +347,8 @@
       "fecha_fin": "End date",
       "condiciones": "Payment terms",
       "estado": "Status"
-    }
+    },
+    "soloAdminFirmado": "Only an administrator can change a signed contract"
   },
   "clientes": {
     "title": "Clients",

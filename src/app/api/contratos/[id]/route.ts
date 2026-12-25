@@ -20,9 +20,9 @@ export async function PATCH(
   }
 
   try {
-    await updateContratoEstado(id, estado, user.id);
+    await updateContratoEstado(id, estado, user.id, user.role === "admin");
   } catch (e) {
-    return errorResponse(e, 404);
+    return errorResponse(e, errorInfo(e).code === "ADMIN_REQUIRED" ? 403 : 404);
   }
   return NextResponse.json({ ok: true });
 }
