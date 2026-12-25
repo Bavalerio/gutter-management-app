@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const DEFAULT_MIN_DURATION_MS = 500;
 
@@ -46,7 +46,10 @@ function wait(ms: number): Promise<void> {
 export function useSavingAction(options?: UseSavingActionOptions): UseSavingActionResult {
   const [saving, setSaving] = useState(false);
   const minDurationMsRef = useRef(options?.minDurationMs ?? DEFAULT_MIN_DURATION_MS);
-  minDurationMsRef.current = options?.minDurationMs ?? DEFAULT_MIN_DURATION_MS;
+  const minDurationOption = options?.minDurationMs ?? DEFAULT_MIN_DURATION_MS;
+  useEffect(() => {
+    minDurationMsRef.current = minDurationOption;
+  }, [minDurationOption]);
 
   // Tracks how many `run()` calls are currently in flight on this hook
   // instance, so one call finishing early doesn't clear `saving` while a

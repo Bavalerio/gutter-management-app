@@ -74,7 +74,7 @@ const schemaOtro = z.object({
 });
 
 function getSchema(type: InventoryItemType) {
-  const schemas: Record<InventoryItemType, z.ZodTypeAny> = {
+  const schemas: Record<InventoryItemType, z.ZodObject> = {
     lamina: schemaLamina, tornillo: schemaTornillo, duretane: schemaDuretane,
     herramienta: schemaHerramienta, canoa: schemaPorMetro, bajante: schemaBajante,
     cumbrera: schemaPorMetro, cono: schemaCono, otro_material: schemaOtro,
@@ -130,7 +130,7 @@ export function ItemFormModal({ type, typeLabel, initialData, onClose, onSaved }
 
   const err = errors as Record<string, { message?: string }>;
 
-  const CamposPorMetro = () => (
+  const camposPorMetro = () => (
     <>
       <div className="grid grid-cols-2 gap-3">
         <div>
@@ -284,7 +284,7 @@ export function ItemFormModal({ type, typeLabel, initialData, onClose, onSaved }
           {/* ── CANOA ── */}
           {type === "canoa" && (
             <>
-              <CamposPorMetro />
+              {camposPorMetro()}
               <div>
                 <label className="label">{t("cantidadMetros")}</label>
                 <input {...register("cantidad")} type="number" step="0.01" min="0" className="input" />
@@ -302,7 +302,7 @@ export function ItemFormModal({ type, typeLabel, initialData, onClose, onSaved }
                   <option value="circular">{t("tipoCirc")}</option>
                 </select>
               </div>
-              <CamposPorMetro />
+              {camposPorMetro()}
               <div>
                 <label className="label">{t("cantidadMetros")}</label>
                 <input {...register("cantidad")} type="number" step="0.01" min="0" className="input" />
@@ -313,7 +313,7 @@ export function ItemFormModal({ type, typeLabel, initialData, onClose, onSaved }
           {/* ── CUMBRERA ── */}
           {type === "cumbrera" && (
             <>
-              <CamposPorMetro />
+              {camposPorMetro()}
               <div>
                 <label className="label">{t("cantidadMetros")}</label>
                 <input {...register("cantidad")} type="number" step="0.01" min="0" className="input" />

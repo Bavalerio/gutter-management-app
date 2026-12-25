@@ -45,7 +45,7 @@ export function LanguageSwitcher() {
         <ChevronDown size={11} className={`transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
-        <div className="absolute right-0 top-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-50 min-w-[120px] py-1">
+        <div className="absolute right-0 top-full mt-1 bg-surface border border-gray-200 rounded-lg shadow-lg z-50 min-w-[120px] py-1">
           {LOCALES.map(l => (
             <button
               key={l.code}

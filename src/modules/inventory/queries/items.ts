@@ -1,6 +1,6 @@
 import { db, schema } from "@/db";
 import { eq, asc } from "drizzle-orm";
-import type { InventoryItem, InventoryChange, InventoryItemType } from "../types";
+import type { InventoryItem, InventoryItemType } from "../types";
 
 function toModel(r: typeof schema.inventoryItems.$inferSelect): InventoryItem {
   return {

@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { useClerk } from "@clerk/nextjs";
 import { useTranslations } from "next-intl";
 import { LanguageSwitcher } from "./LanguageSwitcher";
+import { ThemeToggle } from "./ThemeToggle";
 import type { UserRole } from "@/modules/auth";
 
 type NavKey = "inicio" | "inventario" | "ventas" | "finanzas" | "personal" | "contratos" | "clientes";
@@ -38,14 +39,14 @@ export function Sidebar({ role }: { role: UserRole }) {
   const visibleNav = nav.filter(item => !item.adminOnly || role === "admin");
 
   return (
-    <aside className="hidden md:flex flex-col w-56 bg-white border-r border-gray-200 min-h-screen">
+    <aside className="hidden md:flex flex-col w-56 bg-surface border-r border-gray-200 min-h-screen">
       <div className="px-4 py-4 border-b border-gray-100 flex items-center justify-between">
         <Image
           src="/dsvalerio-logo-01.svg"
           alt="DS Valerio"
           width={220}
           height={140}
-          className="h-10 w-auto object-contain"
+          className="h-10 w-auto object-contain dark:brightness-0 dark:invert"
           priority
         />
         <LanguageSwitcher />
@@ -71,6 +72,10 @@ export function Sidebar({ role }: { role: UserRole }) {
       </nav>
 
       <div className="px-2 py-4 border-t border-gray-100">
+        <div className="px-3 pb-3 flex items-center justify-between">
+          <span className="text-xs font-medium text-gray-500">{t("tema")}</span>
+          <ThemeToggle side="top" />
+        </div>
         <Link href="/configuracion" prefetch={false} className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-gray-600 hover:bg-gray-50">
           <Settings size={18} /> {t("configuracion")}
         </Link>

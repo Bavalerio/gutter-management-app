@@ -62,7 +62,7 @@ export function InventarioClient() {
   const openEdit = (item: InventoryItem) => setModal({ open: true, data: flattenForForm(item) });
   const openAdd = () => setModal({ open: true });
 
-  const allItems = data?.items ?? [];
+  const allItems = useMemo(() => data?.items ?? [], [data]);
 
   const byTab = useMemo(() => {
     const forTab = allItems.filter(i => i.categoria === tab);
@@ -116,7 +116,7 @@ export function InventarioClient() {
               onClick={() => setTab(key)}
               className={cn(
                 "px-3 py-1.5 rounded-md text-sm font-medium whitespace-nowrap transition-colors",
-                tab === key ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"
+                tab === key ? "bg-surface text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"
               )}
             >
               {tabLabels[key]}

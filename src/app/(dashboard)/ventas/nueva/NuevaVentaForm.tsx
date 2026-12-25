@@ -49,6 +49,10 @@ interface Props {
 const PHYSICAL_TYPES: LineItemType[] = ["lamina", "tornillo", "duretane", "canoa", "bajante", "cumbrera", "cono", "otro_material"];
 const isPhysical = (t: LineItemType): t is PhysicalType => PHYSICAL_TYPES.includes(t);
 
+function repriceItems(items: LineItem[], moneda: Moneda, rate: number): LineItem[] {
+  return items.map(i => (i.precio_crc === undefined ? i : { ...i, precio_unitario: priceFromCrc(i.precio_crc, moneda, rate) }));
+}
+
 function priceFromCrc(precioCrc: number, moneda: Moneda, rate: number): number {
   return moneda === "USD" ? crcToUsd(precioCrc, rate) : precioCrc;
 }
@@ -131,7 +135,7 @@ function ClientePicker({
         )}
       </div>
       {open && (
-        <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+        <div className="absolute z-50 w-full mt-1 bg-surface border border-gray-200 rounded-lg shadow-lg max-h-48 overflow-y-auto">
           {loading && <div className="px-3 py-2 text-xs text-gray-400">{t("buscando")}</div>}
           {!loading && results.length === 0 && (
             <div className="px-3 py-2 text-xs text-gray-400">{tc("sinResultados")}</div>
@@ -184,19 +188,25 @@ export function NuevaVentaForm({ items: inventoryItems }: Props) {
         if (cancelled || !d.rate) return;
         setTipoCambio(String(d.rate));
         setRateSource(d.source);
+        setItems(prev => repriceItems(prev, "USD", d.rate as number));
       })
       .catch(() => {});
     return () => { cancelled = true; };
   }, [moneda, tipoCambio]);
 
-  // Inventory prices are stored in colones; keep inventory-sourced lines in sync with currency and rate.
-  useEffect(() => {
-    setItems(prev => prev.map(i =>
-      i.precio_crc === undefined ? i : { ...i, precio_unitario: priceFromCrc(i.precio_crc, moneda, rate) }
-    ));
-  }, [moneda, rate]);
+  // Inventory prices are stored in colones; keep inventory-sourced lines in sync when currency or rate change.
+  function changeMoneda(next: Moneda) {
+    setMoneda(next);
+    setItems(prev => repriceItems(prev, next, rate));
+  }
 
-  const typeLabels: Record<LineItemType, string> = {
+  function changeTipoCambio(value: string) {
+    setTipoCambio(value);
+    setRateSource(null);
+    setItems(prev => repriceItems(prev, moneda, parseFloat(value) || 0));
+  }
+
+  const typeLabels = useMemo<Record<LineItemType, string>>(() => ({
     lamina: t("itemTypes.lamina"),
     tornillo: t("itemTypes.tornillo"),
     duretane: t("itemTypes.duretane"),
@@ -208,7 +218,7 @@ export function NuevaVentaForm({ items: inventoryItems }: Props) {
     soldadura: t("itemTypes.soldadura"),
     remodelacion: t("itemTypes.remodelacion"),
     servicio: t("itemTypes.servicio"),
-  };
+  }), [t]);
 
   const disp = ti("disponible");
   const inventoryOptions = useMemo<InventoryOption[]>(() => {
@@ -364,7 +374,7 @@ export function NuevaVentaForm({ items: inventoryItems }: Props) {
           </div>
           <div>
             <label className="label">{tc("moneda")}</label>
-            <select className="input" value={moneda} onChange={e => setMoneda(e.target.value as Moneda)}>
+            <select className="input" value={moneda} onChange={e => changeMoneda(e.target.value as Moneda)}>
               <option value="CRC">Colones (₡ CRC)</option>
               <option value="USD">Dólares ($ USD)</option>
             </select>
@@ -375,7 +385,7 @@ export function NuevaVentaForm({ items: inventoryItems }: Props) {
               <input
                 type="number" min="0" step="0.01" className="input"
                 value={tipoCambio}
-                onChange={e => { setTipoCambio(e.target.value); setRateSource(null); }}
+                onChange={e => changeTipoCambio(e.target.value)}
                 placeholder="510.00"
               />
               <p className="text-xs text-gray-400 mt-1">

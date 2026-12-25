@@ -1,9 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import type { ContratoEstado } from "@/modules/contratos/types";
 
 // Mock the db module
 const mockSelect = vi.fn();
-const mockFrom = vi.fn();
 const mockInsert = vi.fn();
 const mockUpdate = vi.fn();
 
