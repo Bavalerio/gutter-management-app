@@ -62,7 +62,7 @@ export function InventarioClient() {
   const openEdit = (item: InventoryItem) => setModal({ open: true, data: flattenForForm(item) });
   const openAdd = () => setModal({ open: true });
 
-  const allItems = data?.items ?? [];
+  const allItems = useMemo(() => data?.items ?? [], [data]);
 
   const byTab = useMemo(() => {
     const forTab = allItems.filter(i => i.categoria === tab);

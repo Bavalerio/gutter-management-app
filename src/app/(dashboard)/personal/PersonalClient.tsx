@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { ChevronLeft, ChevronRight, Loader2, Plus, Pencil, Trash2, X, Search, HandCoins, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations, useLocale } from "next-intl";
@@ -12,7 +12,6 @@ import { calcularSalarioSemana, totalesNetosPorMoneda, totalAdelantosPorEmpleado
 import { AdelantosModal } from "./AdelantosModal";
 import { useSavingAction } from "@/hooks/useSavingAction";
 import { IconButton } from "@/components/ui/IconButton";
-import { Tooltip } from "@/components/ui/Tooltip";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 // ── Date helpers ──────────────────────────────────────────────────────────────
@@ -197,12 +196,16 @@ export function PersonalClient() {
   // confirmed zero — net pay must be withheld rather than shown as gross.
   const adelantosUnavailable = adelantosLoading || Boolean(adelantosError);
 
-  useEffect(() => {
-    if (!data) return;
-    const map: Record<string, number> = {};
-    data.records.forEach((r: AsistenciaRecord) => { map[`${r.personal_id}_${r.fecha}`] = r.valor ?? (r.presente ? 1 : 0); });
-    setAttendanceMap(map);
-  }, [data]);
+  // Reset the local (optimistic) attendance map whenever fresh server data arrives.
+  const [syncedData, setSyncedData] = useState<typeof data>(undefined);
+  if (data !== syncedData) {
+    setSyncedData(data);
+    if (data) {
+      const map: Record<string, number> = {};
+      data.records.forEach((r: AsistenciaRecord) => { map[`${r.personal_id}_${r.fecha}`] = r.valor ?? (r.presente ? 1 : 0); });
+      setAttendanceMap(map);
+    }
+  }
 
   const weekDates = getWeekDates(monday);
   const intlLocale = locale === "es" ? "es-CR" : "en-US";
