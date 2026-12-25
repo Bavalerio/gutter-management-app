@@ -446,6 +446,7 @@
     "CURRENCY_MISMATCH": "The advance's {campo} ({recibido}) must match the employee's ({esperado})",
     "MAIL_NOT_CONFIGURED": "Missing email environment variables: {vars}",
     "EMAIL_SEND_FAILED": "The email could not be sent",
-    "INTERNAL_ERROR": "Something went wrong. Please try again."
+    "INTERNAL_ERROR": "Something went wrong. Please try again.",
+    "INVALID_AMOUNT": "Invalid amount or quantity"
   }
 }

@@ -107,11 +107,11 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
   const [addType, setAddType]         = useState("servicio");
   const [addItemId, setAddItemId]     = useState("");
   const addIsPhysical = (PHYSICAL_ITEM_TYPES as readonly string[]).includes(addType);
-  const { data: stockItems } = useSWR<InventoryItem[]>(
+  const { data: stockData } = useSWR<{ items: InventoryItem[] }>(
     showAddLine && addIsPhysical ? "/api/inventario" : null,
     (url: string) => fetch(url).then(r => r.json()),
   );
-  const stockOptions = (stockItems ?? []).filter(i => i.categoria === addType);
+  const stockOptions = (stockData?.items ?? []).filter(i => i.categoria === addType);
   const [addDesc, setAddDesc]         = useState("");
   const [addQty, setAddQty]           = useState("1");
   const [addPrice, setAddPrice]       = useState("");
