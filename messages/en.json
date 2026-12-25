@@ -241,7 +241,9 @@
     "eliminarTitulo": "Delete \"{nombre}\"",
     "eliminarDesc": "This action cannot be undone.",
     "eliminado": "\"{nombre}\" deleted",
-    "errorEliminar": "Error deleting"
+    "errorEliminar": "Error deleting",
+    "articuloCreado": "Item created",
+    "articuloActualizado": "Item updated"
   },
   "finanzas": {
     "title": "Finance",
@@ -447,6 +449,7 @@
     "MAIL_NOT_CONFIGURED": "Missing email environment variables: {vars}",
     "EMAIL_SEND_FAILED": "The email could not be sent",
     "INTERNAL_ERROR": "Something went wrong. Please try again.",
-    "INVALID_AMOUNT": "Invalid amount or quantity"
+    "INVALID_AMOUNT": "Invalid amount or quantity",
+    "INVALID_EMAIL": "Invalid email address"
   }
 }

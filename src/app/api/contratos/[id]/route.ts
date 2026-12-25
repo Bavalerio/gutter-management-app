@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/require-auth";
 import { updateContrato, updateContratoEstado } from "@/modules/contratos";
 import type { ContratoEstado, UpdateContratoInput } from "@/modules/contratos";
+import { validateContratoInput } from "@/modules/contratos/validation";
 import { apiError, errorResponse } from "@/lib/api-error";
 import { errorInfo } from "@/lib/errors";
 
@@ -35,9 +36,11 @@ export async function PUT(
   if (!user) return apiError("UNAUTHORIZED", 401);
 
   const { id } = await params;
-  const body = await req.json() as UpdateContratoInput;
-  if (!body.cliente_nombre?.trim() || !body.descripcion?.trim() || !(body.monto > 0)) {
-    return apiError("INCOMPLETE_DATA", 400);
+  let body: UpdateContratoInput;
+  try {
+    body = validateContratoInput(await req.json().catch(() => null));
+  } catch (e) {
+    return errorResponse(e, 400);
   }
 
   try {

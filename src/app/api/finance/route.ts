@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { recordExpense, recordIncome, getTransactions } from "@/modules/finance";
 import type { CreateTransactionInput } from "@/modules/finance";
 import { requireAuth } from "@/lib/require-auth";
+import { validateTransactionInput } from "@/modules/finance/validation";
 import { apiError, errorResponse } from "@/lib/api-error";
 
 // Admin-only: the ledger includes payroll-derived rows (salary advances name the
@@ -23,9 +24,9 @@ export async function POST(req: NextRequest) {
   if (!user) return apiError("UNAUTHORIZED", 401);
   if (user.role !== "admin") return apiError("ADMIN_REQUIRED", 403);
 
-  const body = await req.json() as CreateTransactionInput & { tipo: "ingreso" | "egreso" };
   try {
-    const input = { ...body, created_by: user.id };
+    const body = validateTransactionInput(await req.json().catch(() => null));
+    const input: CreateTransactionInput = { ...body, created_by: user.id };
     if (body.tipo === "ingreso") {
       await recordIncome(input);
     } else {
