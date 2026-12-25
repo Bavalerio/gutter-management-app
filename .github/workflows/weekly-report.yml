@@ -12,6 +12,9 @@ on:
         required: false
         type: string
 
+# The job only calls an HTTP endpoint, so the token needs no permissions.
+permissions: {}
+
 jobs:
   run:
     runs-on: ubuntu-latest
