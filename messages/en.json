@@ -241,7 +241,9 @@
     "eliminarTitulo": "Delete \"{nombre}\"",
     "eliminarDesc": "This action cannot be undone.",
     "eliminado": "\"{nombre}\" deleted",
-    "errorEliminar": "Error deleting"
+    "errorEliminar": "Error deleting",
+    "articuloCreado": "Item created",
+    "articuloActualizado": "Item updated"
   },
   "finanzas": {
     "title": "Finance",
@@ -347,7 +349,8 @@
       "fecha_fin": "End date",
       "condiciones": "Payment terms",
       "estado": "Status"
-    }
+    },
+    "soloAdminFirmado": "Only an administrator can change a signed contract"
   },
   "clientes": {
     "title": "Clients",
@@ -439,13 +442,15 @@
     "ALREADY_VOIDED": "Invoice not found or already voided",
     "ALREADY_INVOICE": "This document is already an invoice",
     "PROFORMA_VOIDED": "A voided proforma cannot be converted",
-    "STOCK_INSUFFICIENT": "Not enough stock for {tipo} ID: {id}",
+    "STOCK_INSUFFICIENT": "Not enough stock: {nombre}",
     "MATERIAL_REQUIRED": "Select an inventory item for this line type",
     "MATERIAL_TYPE_MISMATCH": "The item does not match the line type",
     "CONTRACT_NOT_DRAFT": "Only draft contracts can be edited",
     "CURRENCY_MISMATCH": "The advance's {campo} ({recibido}) must match the employee's ({esperado})",
     "MAIL_NOT_CONFIGURED": "Missing email environment variables: {vars}",
     "EMAIL_SEND_FAILED": "The email could not be sent",
-    "INTERNAL_ERROR": "Something went wrong. Please try again."
+    "INTERNAL_ERROR": "Something went wrong. Please try again.",
+    "INVALID_AMOUNT": "Invalid amount or quantity",
+    "INVALID_EMAIL": "Invalid email address"
   }
 }

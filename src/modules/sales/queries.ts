@@ -63,8 +63,8 @@ export async function fetchSaleById(id: string): Promise<Venta | null> {
   return toVenta(row as Parameters<typeof toVenta>[0]);
 }
 
-export async function insertSaleAtomic(input: CreateVentaInput): Promise<string> {
-  const result = await db.execute(sql`
+export async function insertSaleAtomic(input: CreateVentaInput, executor: DbExecutor = db): Promise<string> {
+  const result = await executor.execute(sql`
     SELECT public.create_sale_atomic(
       ${JSON.stringify({
         fecha:          input.fecha,
@@ -90,37 +90,63 @@ export async function insertSaleAtomic(input: CreateVentaInput): Promise<string>
   return (result[0] as { create_sale_atomic: string }).create_sale_atomic;
 }
 
+const HEADER_FIELDS = { cliente_nombre: 200, cliente_tel: 50, notas: 2000 } as const;
+
+/** Only the whitelisted header fields, as trimmed strings or null; anything else is a client bug or an attack. */
+export function sanitizeHeaderChanges(changes: unknown): UpdateSaleHeaderInput {
+  if (!changes || typeof changes !== "object" || Array.isArray(changes)) throw new AppError("INVALID_DATA");
+  const clean: UpdateSaleHeaderInput = {};
+  for (const [key, value] of Object.entries(changes as Record<string, unknown>)) {
+    if (!(key in HEADER_FIELDS)) throw new AppError("INVALID_DATA");
+    if (value !== null && typeof value !== "string") throw new AppError("INVALID_DATA");
+    const text = value === null ? null : value.trim();
+    if (text !== null && text.length > HEADER_FIELDS[key as keyof typeof HEADER_FIELDS]) throw new AppError("INVALID_DATA");
+    clean[key as keyof UpdateSaleHeaderInput] = text === "" ? null : text;
+  }
+  if (Object.keys(clean).length === 0) throw new AppError("INVALID_DATA");
+  return clean;
+}
+
 export async function updateSaleHeader(
   ventaId: string,
-  changes: UpdateSaleHeaderInput,
+  rawChanges: UpdateSaleHeaderInput,
   userId: string,
   motivo?: string,
+  executor: DbExecutor = db,
 ): Promise<void> {
-  const current = await db.select({
-    cliente_nombre: schema.ventas.cliente_nombre,
-    cliente_tel:    schema.ventas.cliente_tel,
-    notas:          schema.ventas.notas,
-  }).from(schema.ventas).where(eq(schema.ventas.id, ventaId)).limit(1);
+  const changes = sanitizeHeaderChanges(rawChanges);
 
-  if (!current[0]) throw new AppError("INVOICE_NOT_FOUND");
+  await executor.transaction(async tx => {
+    const [current] = await tx.select({
+      cliente_nombre: schema.ventas.cliente_nombre,
+      cliente_tel:    schema.ventas.cliente_tel,
+      notas:          schema.ventas.notas,
+      anulada:        schema.ventas.anulada,
+    }).from(schema.ventas).where(eq(schema.ventas.id, ventaId)).for("update");
 
-  await db.update(schema.ventas).set(changes).where(eq(schema.ventas.id, ventaId));
+    if (!current) throw new AppError("INVOICE_NOT_FOUND");
+    if (current.anulada) throw new AppError("INVOICE_VOIDED_EDIT");
 
-  const entries = (Object.entries(changes) as [keyof UpdateSaleHeaderInput, string | null | undefined][])
-    .filter(([campo, val]) => String(current[0][campo] ?? "") !== String(val ?? ""))
-    .map(([campo, val]) => ({
-      venta_id:       ventaId,
-      modificado_por: userId,
-      campo,
-      valor_anterior: current[0][campo] ?? null,
-      valor_nuevo:    val ?? null,
-      motivo:         motivo ?? null,
-    }));
+    await tx.update(schema.ventas).set(changes).where(eq(schema.ventas.id, ventaId));
 
-  if (entries.length > 0) {
-    await db.insert(schema.ventaAuditLog).values(entries);
-  }
+    const entries = (Object.entries(changes) as [keyof UpdateSaleHeaderInput, string | null][])
+      .filter(([campo, val]) => String(current[campo] ?? "") !== String(val ?? ""))
+      .map(([campo, val]) => ({
+        venta_id:       ventaId,
+        modificado_por: userId,
+        campo,
+        valor_anterior: current[campo] ?? null,
+        valor_nuevo:    val,
+        motivo:         motivo ?? null,
+      }));
+
+    if (entries.length > 0) {
+      await tx.insert(schema.ventaAuditLog).values(entries);
+    }
+  });
 }
+
+const PRICE_MAX = 9_999_999_999.99;
 
 export async function updateItemPrice(
   itemId: string,
@@ -128,39 +154,50 @@ export async function updateItemPrice(
   newPrice: number,
   userId: string,
   motivo: string,
+  executor: DbExecutor = db,
 ): Promise<void> {
-  const item = await db.select({
-    precio_unitario: schema.ventaItems.precio_unitario,
-    descripcion:     schema.ventaItems.descripcion,
-  }).from(schema.ventaItems).where(eq(schema.ventaItems.id, itemId)).limit(1);
+  if (typeof newPrice !== "number" || !Number.isFinite(newPrice) || newPrice < 0 || newPrice > PRICE_MAX) {
+    throw new AppError("INVALID_AMOUNT");
+  }
 
-  if (!item[0]) throw new AppError("ITEM_NOT_FOUND");
+  await executor.transaction(async tx => {
+    const [venta] = await tx.select({ anulada: schema.ventas.anulada })
+      .from(schema.ventas).where(eq(schema.ventas.id, ventaId)).for("update");
+    if (!venta) throw new AppError("INVOICE_NOT_FOUND");
+    if (venta.anulada) throw new AppError("INVOICE_VOIDED_EDIT");
 
-  await db.update(schema.ventaItems)
-    .set({ precio_unitario: String(newPrice) })
-    .where(eq(schema.ventaItems.id, itemId));
+    // The line must belong to this sale, otherwise totals of the wrong sale would be rewritten.
+    const [item] = await tx.select({ precio_unitario: schema.ventaItems.precio_unitario })
+      .from(schema.ventaItems)
+      .where(and(eq(schema.ventaItems.id, itemId), eq(schema.ventaItems.venta_id, ventaId)));
+    if (!item) throw new AppError("ITEM_NOT_FOUND");
 
-  const items = await db.select({ subtotal: schema.ventaItems.subtotal })
-    .from(schema.ventaItems)
-    .where(eq(schema.ventaItems.venta_id, ventaId));
+    await tx.update(schema.ventaItems)
+      .set({ precio_unitario: String(newPrice) })
+      .where(eq(schema.ventaItems.id, itemId));
 
-  const newTotal = items.reduce((s, i) => s + Number(i.subtotal ?? 0), 0);
+    const items = await tx.select({ subtotal: schema.ventaItems.subtotal })
+      .from(schema.ventaItems)
+      .where(eq(schema.ventaItems.venta_id, ventaId));
 
-  await db.update(schema.ventas)
-    .set({ subtotal: String(newTotal), total: String(newTotal) })
-    .where(eq(schema.ventas.id, ventaId));
+    const newTotal = items.reduce((sum, i) => sum + Number(i.subtotal ?? 0), 0);
 
-  await db.update(schema.finanzas)
-    .set({ monto: String(newTotal) })
-    .where(and(eq(schema.finanzas.venta_id, ventaId), eq(schema.finanzas.tipo, "ingreso")));
+    await tx.update(schema.ventas)
+      .set({ subtotal: String(newTotal), total: String(newTotal) })
+      .where(eq(schema.ventas.id, ventaId));
 
-  await db.insert(schema.ventaAuditLog).values({
-    venta_id:       ventaId,
-    modificado_por: userId,
-    campo:          "item_precio_unitario",
-    valor_anterior: String(item[0].precio_unitario ?? ""),
-    valor_nuevo:    String(newPrice),
-    motivo,
+    await tx.update(schema.finanzas)
+      .set({ monto: String(newTotal) })
+      .where(and(eq(schema.finanzas.venta_id, ventaId), eq(schema.finanzas.tipo, "ingreso")));
+
+    await tx.insert(schema.ventaAuditLog).values({
+      venta_id:       ventaId,
+      modificado_por: userId,
+      campo:          "item_precio_unitario",
+      valor_anterior: String(item.precio_unitario ?? ""),
+      valor_nuevo:    String(newPrice),
+      motivo,
+    });
   });
 }
 
@@ -184,33 +221,43 @@ export async function voidSale(ventaId: string, userId: string, motivo: string):
   `);
 }
 
-export async function convertProformaToSale(ventaId: string, userId: string): Promise<string> {
-  const result = await db.execute(sql`
+export async function convertProformaToSale(ventaId: string, userId: string, executor: DbExecutor = db): Promise<string> {
+  const result = await executor.execute(sql`
     SELECT public.convert_proforma_to_sale(${ventaId}::uuid, ${userId})
   `);
   return (result[0] as { convert_proforma_to_sale: string }).convert_proforma_to_sale;
 }
+
+/** Payment states a user may set. "anulada" is reached only by voiding (which also reverses stock and finance). */
+export const PAYMENT_ESTADOS = ["pendiente", "abono", "pagada"] as const;
 
 export async function updateVentaEstado(
   ventaId: string,
   estado: VentaEstado,
   userId: string,
   motivo?: string,
+  executor: DbExecutor = db,
 ): Promise<void> {
-  const current = await db.select({ estado: schema.ventas.estado })
-    .from(schema.ventas).where(eq(schema.ventas.id, ventaId)).limit(1);
-  if (!current[0]) throw new AppError("INVOICE_NOT_FOUND");
-  if (current[0].estado === "anulada") throw new AppError("INVOICE_VOIDED_STATE");
+  if (!(PAYMENT_ESTADOS as readonly string[]).includes(estado)) throw new AppError("INVALID_STATE");
 
-  await db.update(schema.ventas).set({ estado }).where(eq(schema.ventas.id, ventaId));
+  await executor.transaction(async tx => {
+    const [current] = await tx.select({ estado: schema.ventas.estado, anulada: schema.ventas.anulada, tipo: schema.ventas.tipo })
+      .from(schema.ventas).where(eq(schema.ventas.id, ventaId)).for("update");
+    if (!current) throw new AppError("INVOICE_NOT_FOUND");
+    if (current.anulada || current.estado === "anulada") throw new AppError("INVOICE_VOIDED_STATE");
+    // A proforma has no payment yet; it gets one once converted into an invoice.
+    if (current.tipo === "proforma") throw new AppError("INVALID_STATE");
 
-  await db.insert(schema.ventaAuditLog).values({
-    venta_id:       ventaId,
-    modificado_por: userId,
-    campo:          "estado",
-    valor_anterior: current[0].estado,
-    valor_nuevo:    estado,
-    motivo:         motivo ?? null,
+    await tx.update(schema.ventas).set({ estado }).where(eq(schema.ventas.id, ventaId));
+
+    await tx.insert(schema.ventaAuditLog).values({
+      venta_id:       ventaId,
+      modificado_por: userId,
+      campo:          "estado",
+      valor_anterior: current.estado,
+      valor_nuevo:    estado,
+      motivo:         motivo ?? null,
+    });
   });
 }
 
@@ -235,7 +282,7 @@ export async function addVentaItem(
     if (physical) {
       if (!item.item_id) throw new AppError("MATERIAL_REQUIRED");
 
-      const [stock] = await tx.select({ categoria: schema.inventoryItems.categoria })
+      const [stock] = await tx.select({ categoria: schema.inventoryItems.categoria, nombre: schema.inventoryItems.nombre })
         .from(schema.inventoryItems)
         .where(eq(schema.inventoryItems.id, item.item_id))
         .for("update");
@@ -254,7 +301,7 @@ export async function addVentaItem(
             sql`${schema.inventoryItems.cantidad} >= ${item.cantidad}`,
           ))
           .returning({ id: schema.inventoryItems.id });
-        if (updated.length === 0) throw new AppError("STOCK_INSUFFICIENT", { tipo: item.item_type, id: itemId });
+        if (updated.length === 0) throw new AppError("STOCK_INSUFFICIENT", { nombre: stock.nombre });
       }
     }
 

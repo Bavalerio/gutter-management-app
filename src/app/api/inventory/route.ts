@@ -23,7 +23,7 @@ export async function PUT(req: NextRequest) {
 
   const { type, id, data } = await req.json() as { type: InventoryItemType; id: string; data: unknown };
   try {
-    const result = await updateItem(type, id, data);
+    const result = await updateItem(type, id, { ...(data as Record<string, unknown>), updated_by: user.id });
     return NextResponse.json(result);
   } catch (e) {
     return errorResponse(e, 400);
@@ -36,7 +36,7 @@ export async function DELETE(req: NextRequest) {
 
   const { type, id } = await req.json() as { type: InventoryItemType; id: string };
   try {
-    await deleteItem(type, id);
+    await deleteItem(type, id, user.id);
     return NextResponse.json({ ok: true });
   } catch (e) {
     return errorResponse(e, 400);

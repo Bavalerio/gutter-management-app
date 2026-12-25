@@ -24,14 +24,14 @@ describe("error codes", () => {
   });
 
   it("formats params into the Spanish default", () => {
-    expect(formatErrorMessage("STOCK_INSUFFICIENT", { tipo: "lamina", id: "abc" })).toBe("Stock insuficiente para lamina ID: abc");
+    expect(formatErrorMessage("STOCK_INSUFFICIENT", { nombre: "Lamina 26" })).toBe("Stock insuficiente: Lamina 26");
   });
 });
 
 describe("errorInfo", () => {
   it("keeps the code and params of an AppError", () => {
-    const e = new AppError("STOCK_INSUFFICIENT", { tipo: "lamina", id: "1" });
-    expect(errorInfo(e)).toMatchObject({ code: "STOCK_INSUFFICIENT", params: { tipo: "lamina", id: "1" } });
+    const e = new AppError("STOCK_INSUFFICIENT", { nombre: "Lamina 26" });
+    expect(errorInfo(e)).toMatchObject({ code: "STOCK_INSUFFICIENT", params: { nombre: "Lamina 26" } });
   });
 
   it("unwraps Postgres RAISE EXCEPTION messages from Drizzle's 'Failed query' wrapper", () => {
@@ -41,9 +41,9 @@ describe("errorInfo", () => {
     expect(errorInfo(wrapped)).toMatchObject({ code: "ALREADY_VOIDED" });
 
     const stock = Object.assign(new Error("Failed query: SELECT ..."), {
-      cause: { code: "P0001", message: "Stock insuficiente para lamina ID: 123" },
+      cause: { code: "P0001", message: "Stock insuficiente: Lamina 26 91cm x 3m" },
     });
-    expect(errorInfo(stock)).toMatchObject({ code: "STOCK_INSUFFICIENT", params: { tipo: "lamina", id: "123" } });
+    expect(errorInfo(stock)).toMatchObject({ code: "STOCK_INSUFFICIENT", params: { nombre: "Lamina 26 91cm x 3m" } });
   });
 
   it("passes unknown RAISE messages through and hides raw query failures", () => {

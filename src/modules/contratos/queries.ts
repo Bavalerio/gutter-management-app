@@ -2,6 +2,7 @@ import { db, schema } from "@/db";
 import { eq, desc } from "drizzle-orm";
 import type { Contrato, ContratoAuditEntry, ContratoEstado, CreateContratoInput, UpdateContratoInput } from "./types";
 import { diffContrato } from "./diff";
+import type { DbExecutor } from "@/db/executor";
 import { AppError } from "@/lib/errors";
 
 function toContrato(row: typeof schema.contratos.$inferSelect): Contrato {
@@ -107,11 +108,22 @@ export async function updateContrato(id: string, input: UpdateContratoInput, use
   });
 }
 
-export async function updateContratoEstado(id: string, estado: ContratoEstado, userId: string): Promise<void> {
-  await db.transaction(async tx => {
+/**
+ * Changes a contract's status. Once signed, only an administrator may move it out of "firmado"
+ * (back to draft or to cancelled): a signed contract is an agreement, not a working copy.
+ */
+export async function updateContratoEstado(
+  id: string,
+  estado: ContratoEstado,
+  userId: string,
+  isAdmin = false,
+  executor: DbExecutor = db,
+): Promise<void> {
+  await executor.transaction(async tx => {
     const [current] = await tx.select({ estado: schema.contratos.estado }).from(schema.contratos).where(eq(schema.contratos.id, id)).for("update");
     if (!current) throw new AppError("CONTRACT_NOT_FOUND");
     if (current.estado === estado) return;
+    if (current.estado === "firmado" && !isAdmin) throw new AppError("ADMIN_REQUIRED");
 
     await tx.update(schema.contratos).set({ estado }).where(eq(schema.contratos.id, id));
     await tx.insert(schema.contratoAuditLog).values({

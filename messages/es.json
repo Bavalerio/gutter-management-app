@@ -241,7 +241,9 @@
     "eliminarTitulo": "Eliminar \"{nombre}\"",
     "eliminarDesc": "Esta acción no se puede deshacer.",
     "eliminado": "\"{nombre}\" eliminado",
-    "errorEliminar": "Error al eliminar"
+    "errorEliminar": "Error al eliminar",
+    "articuloCreado": "Artículo creado",
+    "articuloActualizado": "Artículo actualizado"
   },
   "finanzas": {
     "title": "Finanzas",
@@ -347,7 +349,8 @@
       "fecha_fin": "Fecha de fin",
       "condiciones": "Condiciones de pago",
       "estado": "Estado"
-    }
+    },
+    "soloAdminFirmado": "Solo un administrador puede cambiar un contrato firmado"
   },
   "clientes": {
     "title": "Clientes",
@@ -439,13 +442,15 @@
     "ALREADY_VOIDED": "Factura no encontrada o ya fue anulada",
     "ALREADY_INVOICE": "El documento ya es una factura",
     "PROFORMA_VOIDED": "No se puede convertir una proforma anulada",
-    "STOCK_INSUFFICIENT": "Stock insuficiente para {tipo} ID: {id}",
+    "STOCK_INSUFFICIENT": "Stock insuficiente: {nombre}",
     "MATERIAL_REQUIRED": "Seleccione un artículo del inventario para este tipo de línea",
     "MATERIAL_TYPE_MISMATCH": "El artículo no corresponde al tipo de línea",
     "CONTRACT_NOT_DRAFT": "Solo se pueden editar contratos en borrador",
     "CURRENCY_MISMATCH": "El {campo} del adelanto ({recibido}) debe coincidir con el del empleado ({esperado})",
     "MAIL_NOT_CONFIGURED": "Falta configurar variables de entorno de correo: {vars}",
     "EMAIL_SEND_FAILED": "No se pudo enviar el correo",
-    "INTERNAL_ERROR": "Ocurrió un error inesperado. Intente de nuevo."
+    "INTERNAL_ERROR": "Ocurrió un error inesperado. Intente de nuevo.",
+    "INVALID_AMOUNT": "Monto o cantidad inválidos",
+    "INVALID_EMAIL": "Correo electrónico inválido"
   }
 }
