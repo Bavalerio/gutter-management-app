@@ -80,7 +80,7 @@ npm run dev           # http://localhost:3000
 | `DATABASE_URL` | Direct Postgres connection used by Drizzle |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Clerk keys |
 | `NEXT_PUBLIC_CLERK_SIGN_IN_URL`, `NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL` | Clerk redirects |
-| `GMAIL_FROM`, `GMAIL_APP_PASSWORD`, `REPORT_RECIPIENTS` | SMTP sender (Gmail app password) and recipients of the weekly report |
+| `GMAIL_FROM`, `GMAIL_APP_PASSWORD`, `REPORT_RECIPIENTS` | Gmail sender, its app password, and a comma-separated list of report recipients. All three are required: there are no defaults, and the weekly report returns an error naming any that are missing |
 | `CRON_SECRET` | Bearer secret that protects the cron endpoints (`/api/reports/weekly`, `/api/health/keepalive`) |
 
 Never commit `.env.local`.
