@@ -1,7 +1,10 @@
 import { db, schema } from "@/db";
 import { eq, desc, gte, lte, and, sql, ilike, or } from "drizzle-orm";
 import { AppError } from "@/lib/errors";
-import type {  Venta, CreateVentaInput, SaleFilters, SalesSummary,
+import type { DbExecutor } from "@/db/executor";
+import { PHYSICAL_ITEM_TYPES } from "./item-types";
+import type {
+  Venta, CreateVentaInput, SaleFilters, SalesSummary,
   UpdateSaleHeaderInput, VentaAuditLog, AddVentaItemInput,
   VentaEstado,
 } from "./types";
@@ -215,44 +218,77 @@ export async function addVentaItem(
   ventaId: string,
   item: AddVentaItemInput,
   userId: string,
+  executor: DbExecutor = db,
 ): Promise<void> {
-  const venta = await db.select({ anulada: schema.ventas.anulada })
-    .from(schema.ventas)
-    .where(eq(schema.ventas.id, ventaId))
-    .limit(1);
+  await executor.transaction(async tx => {
+    const [venta] = await tx.select({ anulada: schema.ventas.anulada, tipo: schema.ventas.tipo })
+      .from(schema.ventas)
+      .where(eq(schema.ventas.id, ventaId))
+      .for("update");
 
-  if (!venta[0]) throw new AppError("INVOICE_NOT_FOUND");
-  if (venta[0].anulada) throw new AppError("INVOICE_VOIDED_EDIT");
+    if (!venta) throw new AppError("INVOICE_NOT_FOUND");
+    if (venta.anulada) throw new AppError("INVOICE_VOIDED_EDIT");
 
-  await db.insert(schema.ventaItems).values({
-    venta_id:        ventaId,
-    item_type:       item.item_type,
-    descripcion:     item.descripcion,
-    cantidad:        String(item.cantidad),
-    precio_unitario: String(item.precio_unitario),
-  });
+    const physical = PHYSICAL_ITEM_TYPES.includes(item.item_type as (typeof PHYSICAL_ITEM_TYPES)[number]);
+    let itemId: string | null = null;
 
-  const items = await db.select({ subtotal: schema.ventaItems.subtotal })
-    .from(schema.ventaItems)
-    .where(eq(schema.ventaItems.venta_id, ventaId));
+    if (physical) {
+      if (!item.item_id) throw new AppError("MATERIAL_REQUIRED");
 
-  const newTotal = items.reduce((s, i) => s + Number(i.subtotal ?? 0), 0);
+      const [stock] = await tx.select({ categoria: schema.inventoryItems.categoria })
+        .from(schema.inventoryItems)
+        .where(eq(schema.inventoryItems.id, item.item_id))
+        .for("update");
+      if (!stock || stock.categoria !== item.item_type) throw new AppError("MATERIAL_TYPE_MISMATCH");
+      itemId = item.item_id;
 
-  await db.update(schema.ventas)
-    .set({ subtotal: String(newTotal), total: String(newTotal) })
-    .where(eq(schema.ventas.id, ventaId));
+      // A proforma is a quote: stock is taken when it is converted into an invoice.
+      if (venta.tipo === "factura") {
+        const updated = await tx.update(schema.inventoryItems)
+          .set({
+            cantidad:   sql`${schema.inventoryItems.cantidad} - ${item.cantidad}`,
+            updated_at: sql`now()`,
+          })
+          .where(and(
+            eq(schema.inventoryItems.id, itemId),
+            sql`${schema.inventoryItems.cantidad} >= ${item.cantidad}`,
+          ))
+          .returning({ id: schema.inventoryItems.id });
+        if (updated.length === 0) throw new AppError("STOCK_INSUFFICIENT", { tipo: item.item_type, id: itemId });
+      }
+    }
 
-  await db.update(schema.finanzas)
-    .set({ monto: String(newTotal) })
-    .where(and(eq(schema.finanzas.venta_id, ventaId), eq(schema.finanzas.tipo, "ingreso")));
+    await tx.insert(schema.ventaItems).values({
+      venta_id:        ventaId,
+      item_type:       item.item_type,
+      item_id:         itemId,
+      descripcion:     item.descripcion,
+      cantidad:        String(item.cantidad),
+      precio_unitario: String(item.precio_unitario),
+    });
 
-  await db.insert(schema.ventaAuditLog).values({
-    venta_id:       ventaId,
-    modificado_por: userId,
-    campo:          "item_agregado",
-    valor_anterior: null,
-    valor_nuevo:    `${item.descripcion} ×${item.cantidad}`,
-    motivo:         "Línea agregada a factura existente",
+    const items = await tx.select({ subtotal: schema.ventaItems.subtotal })
+      .from(schema.ventaItems)
+      .where(eq(schema.ventaItems.venta_id, ventaId));
+
+    const newTotal = items.reduce((sum, i) => sum + Number(i.subtotal ?? 0), 0);
+
+    await tx.update(schema.ventas)
+      .set({ subtotal: String(newTotal), total: String(newTotal) })
+      .where(eq(schema.ventas.id, ventaId));
+
+    await tx.update(schema.finanzas)
+      .set({ monto: String(newTotal) })
+      .where(and(eq(schema.finanzas.venta_id, ventaId), eq(schema.finanzas.tipo, "ingreso")));
+
+    await tx.insert(schema.ventaAuditLog).values({
+      venta_id:       ventaId,
+      modificado_por: userId,
+      campo:          "item_agregado",
+      valor_anterior: null,
+      valor_nuevo:    `${item.descripcion} ×${item.cantidad}`,
+      motivo:         "Línea agregada a factura existente",
+    });
   });
 }
 

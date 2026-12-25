@@ -133,6 +133,26 @@ describe("GET /api/reports/weekly", () => {
     expect(state.upserts).toHaveLength(0);
   });
 
+  it("rejects every request when CRON_SECRET is not configured (fails closed)", async () => {
+    vi.stubEnv("CRON_SECRET", "");
+    seed({ ventas: [], personal: [], asistencia: [], adelantos: [] });
+    const res = await GET(new NextRequest(`http://localhost/api/reports/weekly?week=${WEEK}`));
+    expect(res.status).toBe(401);
+    const withBearer = await GET(new NextRequest(`http://localhost/api/reports/weekly?week=${WEEK}`, { headers: { authorization: "Bearer " } }));
+    expect(withBearer.status).toBe(401);
+    expect(state.mails).toHaveLength(0);
+    expect(state.upserts).toHaveLength(0);
+  });
+
+  it("emails the report as HTML tables with no attachment", async () => {
+    seed({ ventas: [venta(1, "CRC", 250_000)], personal: [empleado("a", "CRC", 300_000)], asistencia: semanaCompleta("a"), adelantos: [] });
+    await runReport();
+    const mail = state.mails[0] as { html: string; attachments?: unknown };
+    expect(mail.attachments).toBeUndefined();
+    expect(mail.html.match(/<table/g)).toHaveLength(3);
+    expect(mail.html).toContain("F-1");
+  });
+
   it("full week + advance: net + advances = payroll cost; balance uses the cost", async () => {
     seed({
       ventas: [venta(1, "CRC", 1_000_000)],
