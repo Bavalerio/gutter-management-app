@@ -162,3 +162,14 @@ INSERT INTO contratos (numero, cliente_nombre, cliente_id_tipo, cliente_id_numer
   ('CONT-2026-002', 'Inversiones Del Rey S.A.', 'RUC', '155709874-2-2017',
    'Remodelación de cubierta de techo — edificio comercial 200 m². Material zinc calibre 26 más mano de obra.',
    4800, 'USD', 'PA', '2026-05-15', '2026-06-15', 'borrador');
+
+-- The ventas above use fixed document numbers, so move the sequences past them; otherwise the first
+-- sale created through the app would try to reuse F-2026-001 / PF-2026-001 and fail on the unique key.
+SELECT setval('public.factura_seq',
+              GREATEST(COALESCE((SELECT MAX(substring(numero_factura FROM '[0-9]+$')::int)
+                                 FROM public.ventas WHERE numero_factura LIKE 'F-%'), 0), 1),
+              EXISTS (SELECT 1 FROM public.ventas WHERE numero_factura LIKE 'F-%'));
+SELECT setval('public.proforma_seq',
+              GREATEST(COALESCE((SELECT MAX(substring(numero_factura FROM '[0-9]+$')::int)
+                                 FROM public.ventas WHERE numero_factura LIKE 'PF-%'), 0), 1),
+              EXISTS (SELECT 1 FROM public.ventas WHERE numero_factura LIKE 'PF-%'));

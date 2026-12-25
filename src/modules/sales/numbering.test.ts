@@ -26,6 +26,16 @@ async function articulo(tx: DbExecutor, cantidad: string) {
   return row;
 }
 
+// Existing numbers (seed data, real sales) may be ahead of a sequence in a database that was not seeded
+// through supabase/seed.sql; move the sequences past them so a valid sale cannot collide. Sequences are
+// not transactional, so this is harmless to leave behind.
+async function alignSequences(tx: DbExecutor) {
+  await tx.execute(sql`
+    SELECT setval('public.factura_seq', GREATEST((SELECT COALESCE(MAX(substring(numero_factura FROM '[0-9]+$')::int), 0) FROM public.ventas WHERE numero_factura LIKE 'F-%'), (SELECT last_value FROM public.factura_seq))),
+           setval('public.proforma_seq', GREATEST((SELECT COALESCE(MAX(substring(numero_factura FROM '[0-9]+$')::int), 0) FROM public.ventas WHERE numero_factura LIKE 'PF-%'), (SELECT last_value FROM public.proforma_seq)))
+  `);
+}
+
 const seqValue = async (tx: DbExecutor, name: "factura_seq" | "proforma_seq") => {
   const rows = await tx.execute(sql`SELECT last_value::bigint AS v, is_called FROM ${sql.raw(`public.${name}`)}`);
   const r = rows[0] as { v: string; is_called: boolean };
@@ -67,6 +77,7 @@ describe.skipIf(!isLocalDatabase())("sale numbering (local Postgres)", () => {
   }));
 
   it("a valid sale still gets the next number and deducts stock", () => withRollback(async tx => {
+    await alignSequences(tx);
     const user = await usuario(tx);
     const art = await articulo(tx, "10");
     const before = await seqValue(tx, "factura_seq");
@@ -79,6 +90,7 @@ describe.skipIf(!isLocalDatabase())("sale numbering (local Postgres)", () => {
   }));
 
   it("a proforma takes a PF number, no stock check, and converting without stock keeps the F number free", () => withRollback(async tx => {
+    await alignSequences(tx);
     const user = await usuario(tx);
     const art = await articulo(tx, "2");
     const proId = await insertSaleAtomic(venta(user, art.id, 5, "proforma"), tx);
