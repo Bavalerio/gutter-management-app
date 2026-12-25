@@ -73,6 +73,7 @@ export async function insertSaleAtomic(input: CreateVentaInput): Promise<string>
         pais:           input.pais,
         notas:          input.notas ?? "",
         created_by:     input.created_by,
+        tipo:           input.tipo ?? "factura",
       })}::jsonb,
       ${JSON.stringify(input.items.map(item => ({
         item_type:       item.item_type,
@@ -180,6 +181,13 @@ export async function voidSale(ventaId: string, userId: string, motivo: string):
   `);
 }
 
+export async function convertProformaToSale(ventaId: string, userId: string): Promise<string> {
+  const result = await db.execute(sql`
+    SELECT public.convert_proforma_to_sale(${ventaId}::uuid, ${userId})
+  `);
+  return (result[0] as { convert_proforma_to_sale: string }).convert_proforma_to_sale;
+}
+
 export async function updateVentaEstado(
   ventaId: string,
   estado: VentaEstado,
@@ -253,7 +261,7 @@ export async function fetchSalesSummary(): Promise<SalesSummary> {
     total:  schema.ventas.total,
     moneda: schema.ventas.moneda,
     pais:   schema.ventas.pais,
-  }).from(schema.ventas).where(eq(schema.ventas.anulada, false));
+  }).from(schema.ventas).where(and(eq(schema.ventas.anulada, false), eq(schema.ventas.tipo, "factura")));
 
   const summary: SalesSummary = {
     total_ventas: rows.reduce((s, r) => s + Number(r.total), 0),

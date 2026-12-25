@@ -65,7 +65,7 @@ export async function GET() {
         FROM finanzas
       ),
       ventas_count AS (
-        SELECT COUNT(*)::int AS num_ventas FROM ventas WHERE anulada = false
+        SELECT COUNT(*)::int AS num_ventas FROM ventas WHERE anulada = false AND tipo = 'factura'
       ),
       alerts AS (
         SELECT 'lamina'::text AS type, id::text, nombre AS name,

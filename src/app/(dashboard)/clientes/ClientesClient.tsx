@@ -5,6 +5,9 @@ import Link from "next/link";
 import { Search, X, Pencil, UserX } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
+import { Tooltip } from "@/components/ui/Tooltip";
+import { IconButton } from "@/components/ui/IconButton";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import type { Cliente } from "@/modules/clientes";
 
 const PAIS_LABEL: Record<string, string> = { CR: "Costa Rica", PA: "Panamá" };
@@ -15,6 +18,7 @@ export function ClientesClient({ clientes: initial }: { clientes: Cliente[] }) {
   const [clientes, setClientes] = useState(initial);
   const [q, setQ] = useState("");
   const [deactivating, setDeactivating] = useState<string | null>(null);
+  const [deactivateTarget, setDeactivateTarget] = useState<Cliente | null>(null);
 
   const filtered = q.trim()
     ? clientes.filter(c =>
@@ -26,10 +30,10 @@ export function ClientesClient({ clientes: initial }: { clientes: Cliente[] }) {
     : clientes;
 
   async function handleDeactivate(cliente: Cliente) {
-    if (!confirm(`¿Desactivar a ${cliente.nombre}?`)) return;
     setDeactivating(cliente.id);
     const res = await fetch(`/api/clientes/${cliente.id}`, { method: "DELETE" });
     setDeactivating(null);
+    setDeactivateTarget(null);
     if (res.ok) {
       setClientes(prev => prev.filter(c => c.id !== cliente.id));
       toast.success(t("desactivado"));
@@ -52,9 +56,11 @@ export function ClientesClient({ clientes: initial }: { clientes: Cliente[] }) {
             onChange={e => setQ(e.target.value)}
           />
           {q && (
-            <button onClick={() => setQ("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-              <X size={14} />
-            </button>
+            <span className="absolute right-2 top-1/2 -translate-y-1/2">
+              <IconButton label={tc("limpiarBusqueda")} side="bottom" onClick={() => setQ("")} className="text-gray-400 hover:text-gray-600">
+                <X size={14} />
+              </IconButton>
+            </span>
           )}
         </div>
       </div>
@@ -101,21 +107,25 @@ export function ClientesClient({ clientes: initial }: { clientes: Cliente[] }) {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex items-center justify-end gap-2">
-                        <Link
-                          href={`/clientes/${c.id}`}
-                          className="p-1.5 text-gray-400 hover:text-primary-600 rounded transition-colors"
-                          title={tc("editar")}
-                        >
-                          <Pencil size={15} />
-                        </Link>
-                        <button
-                          onClick={() => handleDeactivate(c)}
-                          disabled={deactivating === c.id}
-                          className="p-1.5 text-gray-400 hover:text-red-500 rounded transition-colors disabled:opacity-50"
-                          title={tc("eliminar")}
-                        >
-                          <UserX size={15} />
-                        </button>
+                        <Tooltip label={t("verEditarCliente")}>
+                          <Link
+                            href={`/clientes/${c.id}`}
+                            className="p-1.5 text-gray-400 hover:text-primary-600 rounded transition-colors"
+                            aria-label={t("verEditarCliente")}
+                          >
+                            <Pencil size={15} />
+                          </Link>
+                        </Tooltip>
+                        <Tooltip label={t("desactivarCliente")}>
+                          <button
+                            onClick={() => setDeactivateTarget(c)}
+                            disabled={deactivating === c.id}
+                            className="p-1.5 text-gray-400 hover:text-red-500 rounded transition-colors disabled:opacity-50"
+                            aria-label={t("desactivarCliente")}
+                          >
+                            <UserX size={15} />
+                          </button>
+                        </Tooltip>
                       </div>
                     </td>
                   </tr>
@@ -124,6 +134,17 @@ export function ClientesClient({ clientes: initial }: { clientes: Cliente[] }) {
             </table>
           </div>
         </div>
+      )}
+
+      {deactivateTarget && (
+        <ConfirmDialog
+          title={t("desactivarTitulo", { nombre: deactivateTarget.nombre })}
+          description={t("desactivarDesc")}
+          confirmLabel={t("desactivarConfirmar")}
+          loading={deactivating === deactivateTarget.id}
+          onConfirm={() => handleDeactivate(deactivateTarget)}
+          onCancel={() => setDeactivateTarget(null)}
+        />
       )}
     </div>
   );

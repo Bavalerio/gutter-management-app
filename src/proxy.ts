@@ -5,6 +5,7 @@ const isPublicRoute = createRouteMatcher([
   "/sign-in(.*)",
   "/sign-up(.*)",
   "/api/reports/weekly(.*)", // cron — protected by CRON_SECRET, not Clerk
+  "/api/health/keepalive", // cron — protected by CRON_SECRET, not Clerk
 ]);
 
 // Routes only admins can access

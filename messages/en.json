@@ -50,7 +50,9 @@
     "tipo": "Type",
     "volver": "Back",
     "confirmar": "Confirm",
-    "cantidad": "Quantity"
+    "cantidad": "Quantity",
+    "cerrar": "Close",
+    "limpiarBusqueda": "Clear search"
   },
   "dashboard": {
     "title": "Home",
@@ -141,7 +143,8 @@
       "item_precio_unitario": "Unit price",
       "item_agregado": "Line added",
       "anulada": "Invoice voided",
-      "estado": "Payment status"
+      "estado": "Payment status",
+      "tipo": "Document type"
     },
     "itemTypes": {
       "servicio": "Service",
@@ -155,7 +158,34 @@
       "tornillo": "Screw",
       "duretane": "Sealant",
       "otro_material": "Other material"
-    }
+    },
+    "motivoObligatorio": "A reason is required",
+    "facturaAnulada": "Invoice {numero} voided",
+    "errorAnular": "Error voiding invoice",
+    "tipoCambio": "Exchange rate (₡ per $1)",
+    "tipoCambioBccr": "BCCR selling rate. You can adjust it; inventory prices (in colones) are converted with this value.",
+    "tipoCambioAyuda": "Inventory prices are stored in colones and converted with this value.",
+    "tipoCambioRequerido": "Enter the exchange rate to sell in dollars",
+    "anularFactura": "Void invoice {numero}",
+    "anularProforma": "Void proforma {numero}",
+    "anularAdvertencia": "This action cannot be undone. Stock will be restored and an offsetting expense will be recorded in finance.",
+    "anularProformaAdvertencia": "Use this when the proforma did not go ahead. It cannot be undone; no stock or finance entries are touched because a proforma does not affect them yet.",
+    "motivoRequeridoLabel": "Reason (required)",
+    "motivoPlaceholder": "E.g. Wrong products entered, customer cancelled the order...",
+    "confirmarAnulacion": "Confirm void",
+    "proformaAnulada": "Proforma voided",
+    "tipoDocumento": "Document",
+    "proformaSinPago": "Proforma (not yet paid)",
+    "convertirEnFactura": "Convert to invoice",
+    "convertirTitulo": "Convert proforma {numero} to invoice",
+    "convertirDesc": "Stock will be deducted, the income will be recorded in finance and a new invoice number will be assigned. If there is not enough stock, it will not convert.",
+    "convertirConfirmar": "Convert",
+    "proformaConvertida": "Proforma converted to invoice {numero}",
+    "errorConvertir": "Error converting the proforma",
+    "guardarProforma": "Save proforma",
+    "proformaGuardada": "Proforma saved successfully",
+    "errorGuardarProforma": "Error saving the proforma",
+    "quitarLinea": "Remove line"
   },
   "inventario": {
     "title": "Inventory",
@@ -206,7 +236,11 @@
     "calibreOpc": "Gauge (optional)",
     "tamanoOpc": "Size (in., optional)",
     "longitudOpc": "Length (m, optional)",
-    "disponible": "avail."
+    "disponible": "avail.",
+    "eliminarTitulo": "Delete \"{nombre}\"",
+    "eliminarDesc": "This action cannot be undone.",
+    "eliminado": "\"{nombre}\" deleted",
+    "errorEliminar": "Error deleting"
   },
   "finanzas": {
     "title": "Finance",
@@ -217,7 +251,8 @@
     "registrarMovimiento": "Record transaction",
     "categoria": "Category",
     "sinCategoria": "No category",
-    "registrar": "Record"
+    "registrar": "Record",
+    "movimientoRegistrado": "Entry recorded"
   },
   "personal": {
     "title": "Staff",
@@ -255,7 +290,14 @@
     "adelantosNoConfirmados": "Could not confirm whether there are advances registered for this week.",
     "cargandoAdelantos": "Loading this week's advances…",
     "adelantoOtraMonedaTooltip": "This employee has an advance recorded in a different currency; it is not deducted from this pay.",
-    "adelantosOtraMonedaNota": "Advances already paid in another currency (not deducted from this total):"
+    "adelantosOtraMonedaNota": "Advances already paid in another currency (not deducted from this total):",
+    "semanaAnterior": "Previous week",
+    "semanaSiguiente": "Next week",
+    "diaCompleto": "Full day",
+    "medioDia": "Half day",
+    "ausente": "Absent",
+    "eliminarEmpleadoTitulo": "Delete {nombre}",
+    "eliminarAdelantoTitulo": "Delete advance"
   },
   "contratos": {
     "title": "Contracts",
@@ -282,7 +324,29 @@
     "sinId": "— No ID —",
     "dimex": "DIMEX",
     "idNumero": "ID number",
-    "nombreCliente": "Client name"
+    "nombreCliente": "Client name",
+    "estadoActualizado": "Status updated",
+    "errorActualizarEstado": "Error updating status",
+    "editarContrato": "Edit contract {numero}",
+    "contratoActualizado": "Contract updated",
+    "errorActualizar": "Error updating the contract",
+    "guardarCambios": "Save changes",
+    "historialCambios": "Change history",
+    "sinCambios": "No changes recorded yet.",
+    "usuarioDesconocido": "Unknown user",
+    "campoLabels": {
+      "cliente_nombre": "Customer name",
+      "cliente_id_tipo": "ID type",
+      "cliente_id_numero": "ID number",
+      "descripcion": "Service description",
+      "monto": "Amount",
+      "moneda": "Currency",
+      "pais": "Country",
+      "fecha_inicio": "Start date",
+      "fecha_fin": "End date",
+      "condiciones": "Payment terms",
+      "estado": "Status"
+    }
   },
   "clientes": {
     "title": "Clients",
@@ -303,7 +367,12 @@
     "errorGuardar": "Error saving client",
     "desactivado": "Client deactivated",
     "errorDesactivar": "Error deactivating client",
-    "sinNombre": "No name"
+    "sinNombre": "No name",
+    "verEditarCliente": "View and edit customer",
+    "desactivarCliente": "Deactivate customer",
+    "desactivarTitulo": "Deactivate {nombre}",
+    "desactivarDesc": "The customer will no longer appear in the list. Their invoices are kept.",
+    "desactivarConfirmar": "Deactivate"
   },
   "configuracion": {
     "title": "Settings",
@@ -315,7 +384,9 @@
     "guardarPerfil": "Save profile",
     "administracion": "Administration",
     "gestionarUsuarios": "Manage users",
-    "idioma": "Language"
+    "idioma": "Language",
+    "perfilActualizado": "Profile updated",
+    "errorGuardarPerfil": "Error saving profile"
   },
   "usuarios": {
     "title": "User management",

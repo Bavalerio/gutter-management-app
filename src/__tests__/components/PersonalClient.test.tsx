@@ -168,7 +168,7 @@ describe("PersonalClient — adelantos (salary advances)", () => {
 
     render(<PersonalClient />);
 
-    await user.click(screen.getByTitle("verAdelantos"));
+    await user.click(screen.getByRole("button", { name: "verAdelantos" }));
     await user.click(screen.getByText("nuevoAdelanto"));
 
     const montoInput = screen.getByPlaceholderText("0.00");
@@ -204,7 +204,7 @@ describe("PersonalClient — adelantos (salary advances)", () => {
     setWeekData([]);
     render(<PersonalClient />);
 
-    await user.click(screen.getByTitle("verAdelantos"));
+    await user.click(screen.getByRole("button", { name: "verAdelantos" }));
     await user.click(screen.getByText("nuevoAdelanto"));
 
     await user.type(screen.getByPlaceholderText("0.00"), "1000");
@@ -234,7 +234,7 @@ describe("PersonalClient — adelantos (salary advances)", () => {
     });
 
     render(<PersonalClient />);
-    await user.click(screen.getByTitle("verAdelantos"));
+    await user.click(screen.getByRole("button", { name: "verAdelantos" }));
 
     // Edit button (Pencil icon) inside the advances list item.
     const listItem = screen.getByText("nota vieja", { exact: false }).closest("li")!;
@@ -266,19 +266,22 @@ describe("PersonalClient — adelantos (salary advances)", () => {
     setWeekData([existing]);
     (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({ ok: true, json: async () => ({ ok: true }) });
 
-    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
     render(<PersonalClient />);
-    await user.click(screen.getByTitle("verAdelantos"));
+    await user.click(screen.getByRole("button", { name: "verAdelantos" }));
 
     const listItem = screen.getByText(MID_WEEK, { exact: false }).closest("li")!;
     const deleteBtn = within(listItem).getAllByRole("button")[1];
     await user.click(deleteBtn);
 
-    expect(confirmSpy).toHaveBeenCalled();
+    const dialog = screen.getByRole("alertdialog");
     expect(global.fetch).not.toHaveBeenCalled();
 
-    confirmSpy.mockReturnValue(true);
+    await user.click(within(dialog).getByRole("button", { name: "cancelar" }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(global.fetch).not.toHaveBeenCalled();
+
     await user.click(deleteBtn);
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "eliminar" }));
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
@@ -298,7 +301,7 @@ describe("PersonalClient — adelantos (salary advances)", () => {
     });
 
     render(<PersonalClient />);
-    await user.click(screen.getByTitle("verAdelantos"));
+    await user.click(screen.getByRole("button", { name: "verAdelantos" }));
     await user.click(screen.getByText("nuevoAdelanto"));
 
     await user.type(screen.getByPlaceholderText("0.00"), "500");
@@ -341,7 +344,7 @@ describe("PersonalClient — adelantos (salary advances)", () => {
     // This employee has a cross-currency advance, so the trigger's title
     // reflects that instead of the plain "view advances" one (see the
     // "flags a cross-currency advance" test below for that in isolation).
-    await user.click(screen.getByTitle("adelantoOtraMonedaTooltip"));
+    await user.click(screen.getByRole("button", { name: "adelantoOtraMonedaTooltip" }));
 
     // Scope to the modal: the footer also shows this same ₡15,000 (as the
     // "advances from employees who switched currency" note), so an
@@ -373,7 +376,7 @@ describe("PersonalClient — adelantos (salary advances)", () => {
     const tbody = container.querySelector("tbody")!;
     expect(within(tbody).getByText(currencyText(60000, "USD"))).toBeInTheDocument();
     // Row: visible marker that this employee has an advance in another currency.
-    expect(screen.getByTitle("adelantoOtraMonedaTooltip")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "adelantoOtraMonedaTooltip" })).toBeInTheDocument();
 
     // Footer: a CRC bucket appears even though no employee is currently paid
     // in CRC, because of the stray advance. It's not subtracted from anyone's
@@ -420,7 +423,7 @@ describe("PersonalClient — adelantos (salary advances)", () => {
     setWeekDataWithAdelantosError();
     render(<PersonalClient />);
 
-    await user.click(screen.getByTitle("verAdelantos"));
+    await user.click(screen.getByRole("button", { name: "verAdelantos" }));
     expect(screen.getByText("adelantosNoConfirmados")).toBeInTheDocument();
     expect(screen.queryByText("sinAdelantos")).not.toBeInTheDocument();
   });

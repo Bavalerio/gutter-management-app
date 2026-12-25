@@ -11,6 +11,9 @@ import type { Adelanto } from "@/modules/personal/types";
 import { calcularSalarioSemana, totalesNetosPorMoneda, totalAdelantosPorEmpleado, MONEDAS } from "@/modules/personal/calculos";
 import { AdelantosModal } from "./AdelantosModal";
 import { useSavingAction } from "@/hooks/useSavingAction";
+import { IconButton } from "@/components/ui/IconButton";
+import { Tooltip } from "@/components/ui/Tooltip";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 // ── Date helpers ──────────────────────────────────────────────────────────────
 
@@ -106,7 +109,7 @@ function EmpleadoModal({ initial, onClose, onSaved }: ModalProps) {
       <div className="card w-full max-w-md p-6 max-h-[80vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-semibold text-gray-900">{initial ? t("editarEmpleado") : t("agregarEmpleado")}</h2>
-          <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600" disabled={saving}><X size={18} /></button>
+          <IconButton label={tc("cerrar")} side="bottom" onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600" disabled={saving}><X size={18} /></IconButton>
         </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
@@ -151,6 +154,7 @@ export function PersonalClient() {
   const [monday, setMonday] = useState(() => getMondayOf(new Date()));
   const [attendanceMap, setAttendanceMap] = useState<Record<string, number>>({});
   const [modal, setModal] = useState<"add" | Empleado | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Empleado | null>(null);
   const [adelantosModal, setAdelantosModal] = useState<Empleado | null>(null);
   const [searchQ, setSearchQ] = useState("");
 
@@ -231,13 +235,13 @@ export function PersonalClient() {
     }
   }
 
-  async function handleDelete(id: string, nombre: string) {
-    if (!confirm(t("confirmarEliminar", { nombre }))) return;
+  async function handleDelete(id: string) {
     const res = await fetch("/api/personal", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id }),
     });
+    setDeleteTarget(null);
     if (res.ok) {
       toast.success(t("empleadoEliminado"));
       void mutate();
@@ -301,9 +305,11 @@ export function PersonalClient() {
             onChange={e => setSearchQ(e.target.value)}
           />
           {searchQ && (
-            <button onClick={() => setSearchQ("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
-              <X size={14} />
-            </button>
+            <span className="absolute right-2 top-1/2 -translate-y-1/2">
+              <IconButton label={tc("limpiarBusqueda")} side="bottom" onClick={() => setSearchQ("")} className="text-gray-400 hover:text-gray-600">
+                <X size={14} />
+              </IconButton>
+            </span>
           )}
         </div>
       </div>
@@ -331,9 +337,9 @@ export function PersonalClient() {
 
       {/* ── Week navigation ── */}
       <div className="flex items-center justify-between">
-        <button onClick={prevWeek} className="btn-secondary p-2"><ChevronLeft size={16} /></button>
+        <IconButton label={t("semanaAnterior")} side="bottom" onClick={prevWeek} className="btn-secondary p-2"><ChevronLeft size={16} /></IconButton>
         <span className="text-sm font-medium text-gray-700">{formatWeekLabel(monday, intlLocale)}</span>
-        <button onClick={nextWeek} className="btn-secondary p-2"><ChevronRight size={16} /></button>
+        <IconButton label={t("semanaSiguiente")} side="bottom" onClick={nextWeek} className="btn-secondary p-2"><ChevronRight size={16} /></IconButton>
       </div>
 
       {/* ── Attendance grid ── */}
@@ -391,9 +397,10 @@ export function PersonalClient() {
                       const valor = attendanceMap[key] ?? 0;
                       return (
                         <td key={i} className="text-center px-3 py-3">
-                          <button
+                          <IconButton
+                            label={valor === 1 ? t("diaCompleto") : valor === 0.5 ? t("medioDia") : t("ausente")}
+                            side="top"
                             onClick={() => toggleDay(emp.id, ymd)}
-                            title={valor === 1 ? "Día completo" : valor === 0.5 ? "Medio día" : "Ausente"}
                             className={`w-8 h-8 rounded-full text-xs font-bold transition-colors ${
                               valor === 1   ? "bg-green-100 text-green-700 hover:bg-green-200" :
                               valor === 0.5 ? "bg-yellow-100 text-yellow-700 hover:bg-yellow-200" :
@@ -401,7 +408,7 @@ export function PersonalClient() {
                             }`}
                           >
                             {valor === 1 ? "✓" : valor === 0.5 ? "½" : "–"}
-                          </button>
+                          </IconButton>
                         </td>
                       );
                     })}
@@ -431,9 +438,9 @@ export function PersonalClient() {
                     )}
                     <td className="px-2 py-3">
                       <div className="flex gap-1 justify-end">
-                        <button
+                        <IconButton
+                          label={tieneAdelantoOtraMoneda ? t("adelantoOtraMonedaTooltip") : t("verAdelantos")}
                           onClick={() => setAdelantosModal(emp)}
-                          title={tieneAdelantoOtraMoneda ? t("adelantoOtraMonedaTooltip") : t("verAdelantos")}
                           className="relative p-1.5 text-gray-400 hover:text-amber-600 rounded"
                         >
                           <HandCoins size={13} />
@@ -445,19 +452,20 @@ export function PersonalClient() {
                           {tieneAdelantoOtraMoneda && (
                             <span
                               className="absolute -bottom-0.5 -left-0.5 w-2 h-2 rounded-full bg-blue-500 ring-1 ring-white"
-                              aria-label={t("adelantoOtraMonedaTooltip")}
-                              role="img"
+                              aria-hidden="true"
                             />
                           )}
-                        </button>
-                        <button
+                        </IconButton>
+                        <IconButton
+                          label={t("editarEmpleado")}
                           onClick={() => setModal(emp)}
                           className="p-1.5 text-gray-400 hover:text-blue-600 rounded"
-                        ><Pencil size={13} /></button>
-                        <button
-                          onClick={() => handleDelete(emp.id, emp.nombre)}
+                        ><Pencil size={13} /></IconButton>
+                        <IconButton
+                          label={tc("eliminar")}
+                          onClick={() => setDeleteTarget(emp)}
                           className="p-1.5 text-gray-400 hover:text-red-600 rounded"
-                        ><Trash2 size={13} /></button>
+                        ><Trash2 size={13} /></IconButton>
                       </div>
                     </td>
                   </tr>
@@ -512,6 +520,16 @@ export function PersonalClient() {
           initial={modal === "add" ? undefined : modal}
           onClose={() => setModal(null)}
           onSaved={handleSaved}
+        />
+      )}
+
+      {deleteTarget && (
+        <ConfirmDialog
+          title={t("eliminarEmpleadoTitulo", { nombre: deleteTarget.nombre })}
+          description={t("confirmarEliminar", { nombre: deleteTarget.nombre })}
+          confirmLabel={tc("eliminar")}
+          onConfirm={() => handleDelete(deleteTarget.id)}
+          onCancel={() => setDeleteTarget(null)}
         />
       )}
 

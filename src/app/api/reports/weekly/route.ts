@@ -130,6 +130,7 @@ export async function GET(req: NextRequest) {
       .from(schema.ventas)
       .where(and(
         eq(schema.ventas.anulada, false),
+        eq(schema.ventas.tipo, "factura"),
         gte(schema.ventas.fecha, week.start),
         lte(schema.ventas.fecha, week.end),
       ))

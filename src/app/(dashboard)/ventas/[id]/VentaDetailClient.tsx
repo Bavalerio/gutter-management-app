@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { formatCurrency, formatDate, paisLabel } from "@/lib/utils";
 import type { Venta, VentaItem, VentaAuditLog, VentaEstado } from "@/modules/sales";
 import { useSavingAction } from "@/hooks/useSavingAction";
+import { IconButton } from "@/components/ui/IconButton";
 
 const ESTADO_COLORS: Record<VentaEstado, string> = {
   pendiente: "text-yellow-700 bg-yellow-50 border-yellow-200",
@@ -90,6 +91,11 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
   // Estado change state
   const { saving: savingEstado, run: runEstado } = useSavingAction();
 
+  // Proforma → factura conversion
+  const { saving: converting, run: runConvert } = useSavingAction();
+  const [showConvert, setShowConvert] = useState(false);
+  const esProforma = venta.tipo === "proforma";
+
   // Add-line state
   const [showAddLine, setShowAddLine] = useState(false);
   const [addType, setAddType]         = useState("servicio");
@@ -148,6 +154,29 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
       }
     } catch {
       toast.error(t("errorCambiarEstado"));
+    }
+  }
+
+  async function convertToInvoice() {
+    try {
+      const res = await runConvert(() =>
+        fetch(`/api/sales/${venta.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type: "convert" }),
+        })
+      );
+      const j = await res.json();
+      if (res.ok) {
+        toast.success(t("proformaConvertida", { numero: j.numero_factura }));
+        setShowConvert(false);
+        await Promise.all([reloadVenta(), reloadAuditLog()]);
+        router.refresh();
+      } else {
+        toast.error(j.error ?? t("errorConvertir"));
+      }
+    } catch {
+      toast.error(t("errorConvertir"));
     }
   }
 
@@ -269,12 +298,28 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
   return (
     <div className="space-y-5 max-w-2xl">
 
+      {showConvert && (
+        <div className="fixed inset-0 bg-black/40 flex items-end md:items-center justify-center z-[60] p-4 pb-20 md:pb-4">
+          <div className="card w-full max-w-sm p-6 space-y-4">
+            <h3 className="font-semibold text-gray-900">{t("convertirTitulo", { numero: venta.numero_factura })}</h3>
+            <p className="text-sm text-gray-500">{t("convertirDesc")}</p>
+            <div className="flex gap-2">
+              <button onClick={() => setShowConvert(false)} className="btn-secondary flex-1" disabled={converting}>{tc("cancelar")}</button>
+              <button onClick={convertToInvoice} className="btn-primary flex-1 inline-flex items-center justify-center gap-2" disabled={converting}>
+                {converting && <Loader2 size={16} className="animate-spin" />}
+                {t("convertirConfirmar")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ── Anulada banner ── */}
       {venta.anulada && (
         <div className="flex items-start gap-3 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
           <Ban size={18} className="text-red-500 mt-0.5 shrink-0" />
           <div>
-            <p className="text-sm font-semibold text-red-700">{t("anulada")}</p>
+            <p className="text-sm font-semibold text-red-700">{esProforma ? t("proformaAnulada") : t("anulada")}</p>
             {venta.anulada_at && (
               <p className="text-xs text-red-500 mt-0.5">
                 {new Date(venta.anulada_at).toLocaleString("es-CR")}
@@ -293,6 +338,11 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
             <span className="text-gray-400 text-sm ml-3">{formatDate(venta.fecha)}</span>
           </div>
           <div className="flex items-center gap-2">
+            {esProforma && !venta.anulada && (
+              <button onClick={() => setShowConvert(true)} className="btn-primary flex items-center gap-1.5 text-sm py-1.5">
+                <Check size={13} /> {t("convertirEnFactura")}
+              </button>
+            )}
             <a
               href={`/api/sales/${venta.id}/pdf`}
               download
@@ -308,7 +358,7 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
               </button>
             ) : (
               <div className="flex gap-2">
-                <button onClick={() => setEditingHeader(false)} className="btn-secondary p-1.5"><X size={14} /></button>
+                <IconButton label={tc("cancelar")} side="bottom" onClick={() => setEditingHeader(false)} className="btn-secondary p-1.5"><X size={14} /></IconButton>
                 <button onClick={saveHeader} disabled={savingHeader} className="btn-primary flex items-center gap-1 text-sm py-1.5 px-3">
                   {savingHeader ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
                   {savingHeader ? tc("guardando") : tc("guardar")}
@@ -343,8 +393,12 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
             <p className="py-1 text-gray-700">{venta.moneda}</p>
           </div>
           <div>
-            <label className="label">{t("estadoDePago")}</label>
-            {!venta.anulada ? (
+            <label className="label">{esProforma ? t("tipoDocumento") : t("estadoDePago")}</label>
+            {esProforma && !venta.anulada ? (
+              <span className="inline-flex text-xs font-medium border px-2 py-0.5 rounded-full text-amber-700 bg-amber-50 border-amber-200">
+                {t("proformaSinPago")}
+              </span>
+            ) : !venta.anulada ? (
               <span className="inline-flex items-center gap-2 w-full">
                 {savingEstado && <Loader2 size={14} className="animate-spin text-gray-400 shrink-0" />}
                 <select
@@ -416,8 +470,8 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
                         onChange={e => setNewPrice(e.target.value)}
                         autoFocus
                       />
-                      <button onClick={() => setPendingItemId(item.id)} className="p-1 text-green-600 hover:text-green-700"><Check size={14} /></button>
-                      <button onClick={() => setEditingItemId(null)} className="p-1 text-gray-400 hover:text-gray-600"><X size={14} /></button>
+                      <IconButton label={tc("confirmar")} side="bottom" onClick={() => setPendingItemId(item.id)} className="p-1 text-green-600 hover:text-green-700"><Check size={14} /></IconButton>
+                      <IconButton label={tc("cancelar")} side="bottom" onClick={() => setEditingItemId(null)} className="p-1 text-gray-400 hover:text-gray-600"><X size={14} /></IconButton>
                     </div>
                   ) : (
                     !venta.anulada ? (
@@ -483,22 +537,24 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
                 </td>
                 <td className="px-3 py-2 text-right">
                   <div className="flex items-center gap-1 justify-end">
-                    <button
+                    <IconButton
+                      label={savingLine ? tc("guardando") : tc("guardar")}
+                      side="top"
                       onClick={saveAddLine}
                       disabled={savingLine}
                       className="p-1.5 text-green-600 hover:text-green-700 disabled:opacity-50"
-                      title={savingLine ? tc("guardando") : tc("guardar")}
                     >
                       {savingLine ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
-                    </button>
-                    <button
+                    </IconButton>
+                    <IconButton
+                      label={tc("cancelar")}
+                      side="top"
                       onClick={() => { setShowAddLine(false); setAddDesc(""); setAddQty("1"); setAddPrice(""); }}
                       className="p-1.5 text-gray-400 hover:text-gray-600"
-                      title={tc("cancelar")}
                       disabled={savingLine}
                     >
                       <X size={15} />
-                    </button>
+                    </IconButton>
                   </div>
                 </td>
               </tr>
