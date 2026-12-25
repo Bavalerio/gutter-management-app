@@ -1,17 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db, schema } from "@/db";
 import { eq, and, gte, lte, asc } from "drizzle-orm";
-import ExcelJS from "exceljs";
 import nodemailer from "nodemailer";
 import { calcularNominaSemana } from "@/modules/personal/calculos";
 import { resumenReporteSemanal } from "@/modules/personal/reporte-semanal";
 import { fetchAdelantosSemana } from "@/modules/personal";
+import { apiError } from "@/lib/api-error";
+import { renderReporteSemanalHtml } from "@/modules/personal/reporte-semanal-html";
 
 // ── Auth ──────────────────────────────────────────────────────────────────────
 
+// Fails closed: without CRON_SECRET configured, nobody can trigger the report.
 function isAuthorized(req: NextRequest): boolean {
   const secret = process.env.CRON_SECRET;
-  if (!secret) return true;
+  if (!secret) return false;
   return req.headers.get("authorization") === `Bearer ${secret}`;
 }
 
@@ -80,8 +82,6 @@ async function sendGmail(opts: {
   to: string[];
   subject: string;
   html: string;
-  filename: string;
-  buffer: Buffer;
 }) {
   const transporter = nodemailer.createTransport({
     service: "gmail",
@@ -96,59 +96,19 @@ async function sendGmail(opts: {
     to:      opts.to,
     subject: opts.subject,
     html:    opts.html,
-    attachments: [{ filename: opts.filename, content: opts.buffer }],
   });
-}
-
-// ── Excel styles ──────────────────────────────────────────────────────────────
-
-const BLUE   = "FF1E3A5F";
-const WHITE  = "FFFFFFFF";
-const LIGHT  = "FFF0F4FA";
-const GREEN  = "FF166534";
-const YELLOW = "FFFEF3C7";
-
-function styleHeader(row: ExcelJS.Row, bgColor = BLUE) {
-  row.eachCell(cell => {
-    cell.font = { bold: true, color: { argb: WHITE }, size: 11 };
-    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: bgColor } };
-    cell.alignment = { vertical: "middle", horizontal: "center", wrapText: true };
-    cell.border = { bottom: { style: "thin", color: { argb: "FFD1D5DB" } } };
-  });
-  row.height = 22;
-}
-
-function styleDataRow(row: ExcelJS.Row, even: boolean) {
-  row.eachCell(cell => {
-    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: even ? LIGHT : WHITE } };
-    cell.alignment = { vertical: "middle" };
-  });
-  row.height = 18;
-}
-
-function styleTotalRow(row: ExcelJS.Row) {
-  row.eachCell(cell => {
-    cell.font = { bold: true, size: 11 };
-    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: YELLOW } };
-    cell.alignment = { vertical: "middle" };
-    cell.border = { top: { style: "medium", color: { argb: "FFD97706" } } };
-  });
-  row.height = 20;
 }
 
 // ── Main handler ──────────────────────────────────────────────────────────────
 
 export async function GET(req: NextRequest) {
   if (!isAuthorized(req)) {
-    return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+    return apiError("UNAUTHORIZED", 401);
   }
 
   const mailSettings = readMailConfig();
   if (mailSettings.missing) {
-    return NextResponse.json(
-      { error: `Falta configurar variables de entorno de correo: ${mailSettings.missing.join(", ")}` },
-      { status: 500 },
-    );
+    return apiError("MAIL_NOT_CONFIGURED", 500, { vars: mailSettings.missing.join(", ") });
   }
   const mail = mailSettings.config;
 
@@ -245,172 +205,36 @@ export async function GET(req: NextRequest) {
     };
   });
 
-  // ── Build Excel ──
-  const wb = new ExcelJS.Workbook();
-  wb.creator = "Control Industrial";
-  wb.created = new Date();
-
-  // HOJA 1: Ventas
-  const wsV = wb.addWorksheet("Ventas");
-  wsV.columns = [
-    { key: "factura", width: 16 }, { key: "fecha",   width: 13 },
-    { key: "cliente", width: 28 }, { key: "tel",     width: 15 },
-    { key: "pais",    width: 12 }, { key: "moneda",  width: 10 },
-    { key: "total",   width: 16 },
-  ];
-  styleHeader(wsV.addRow(["Factura", "Fecha", "Cliente", "Teléfono", "País", "Moneda", "Total"]));
-
-  ventas.forEach((v, i) => {
-    const total = Number(v.total);
-    const row = wsV.addRow([
-      v.numero_factura,
-      fmtDate(v.fecha),
-      v.cliente_nombre ?? "—",
-      v.cliente_tel    ?? "—",
-      v.pais === "CR" ? "Costa Rica" : "Panamá",
-      v.moneda,
-      total,
-    ]);
-    styleDataRow(row, i % 2 === 0);
-    row.getCell(7).numFmt = v.moneda === "CRC" ? "₡#,##0.00" : "$#,##0.00";
-    row.getCell(7).alignment = { horizontal: "right" };
-  });
-
-  if (ventas.length === 0) {
-    const r = wsV.addRow(["Sin ventas registradas en este período", "", "", "", "", "", ""]);
-    r.getCell(1).alignment = { horizontal: "center" };
-    wsV.mergeCells(`A${r.number}:G${r.number}`);
-  }
-  if (totalVentasCRC > 0) {
-    const r = wsV.addRow(["", "", "", "", "", "Total CRC", totalVentasCRC]);
-    styleTotalRow(r);
-    r.getCell(7).numFmt = "₡#,##0.00";
-    r.getCell(7).alignment = { horizontal: "right" };
-  }
-  if (totalVentasUSD > 0) {
-    const r = wsV.addRow(["", "", "", "", "", "Total USD", totalVentasUSD]);
-    styleTotalRow(r);
-    r.getCell(7).numFmt = "$#,##0.00";
-    r.getCell(7).alignment = { horizontal: "right" };
-  }
-
-  // HOJA 2: Personal y Salarios
-  const wsP = wb.addWorksheet("Personal y Salarios");
-  wsP.columns = [
-    { key: "nombre",  width: 26 }, { key: "puesto",  width: 18 },
-    { key: "pais",    width: 8  },
-    { key: "d1", width: 14 }, { key: "d2", width: 14 },
-    { key: "d3", width: 14 }, { key: "d4", width: 14 },
-    { key: "d5", width: 14 }, { key: "d6", width: 14 },
-    { key: "dias",    width: 10 }, { key: "adelantos", width: 16 },
-    { key: "salario", width: 18 },
-  ];
-  styleHeader(wsP.addRow([
-    "Empleado", "Puesto", "País",
-    dayLabels[0], dayLabels[1], dayLabels[2],
-    dayLabels[3], dayLabels[4], dayLabels[5],
-    "Días", "Adelantos", "Salario pagado (neto)",
-  ]), GREEN);
-
-  empleadosDetalle.forEach((emp, i) => {
-    const valores = weekDays.map(d => attMap[`${emp.id}_${d}`] ?? 0);
-    const isCRC = emp.moneda === "CRC";
-    const diasLabel = Number.isInteger(emp.dias) ? `${emp.dias}/6` : `${emp.dias}/6`;
-    const row = wsP.addRow([
-      emp.nombre, emp.puesto, emp.pais,
-      ...valores.map(v => v === 1 ? "✓" : v === 0.5 ? "½" : "—"),
-      diasLabel,
-      emp.adelantos,
-      emp.pagado,
-    ]);
-    styleDataRow(row, i % 2 === 0);
-    valores.forEach((v, ci) => {
-      const cell = row.getCell(4 + ci);
-      cell.alignment = { horizontal: "center" };
-      if (v === 1)   { cell.font = { color: { argb: "FF166534" }, bold: true }; }
-      else if (v === 0.5) { cell.font = { color: { argb: "FFB45309" }, bold: true }; }
-      else           { cell.font = { color: { argb: "FF9CA3AF" } }; }
-    });
-    row.getCell(3).alignment  = { horizontal: "center" };
-    row.getCell(10).alignment = { horizontal: "center" };
-    for (const c of [11, 12]) {
-      row.getCell(c).numFmt    = isCRC ? "₡#,##0.00" : "$#,##0.00";
-      row.getCell(c).alignment = { horizontal: "right" };
-    }
-    if (emp.pagado < 0) row.getCell(12).font = { bold: true, color: { argb: "FFDC2626" } };
-  });
-
-  // Totals per currency bucket: col 11 = all advances in that currency, col 12 = net still owed.
-  // A bucket can exist with no employees (an advance recorded before the employee changed currency).
-  const notaOtraMoneda = (monto: number, simbolo: string) => {
-    const r = wsP.addRow(["", `Incluye ${simbolo}${monto.toLocaleString("es-CR", { minimumFractionDigits: 2 })} en adelantos de empleados que ahora cobran en otra moneda`]);
-    r.getCell(2).font = { italic: true, size: 9, color: { argb: "FF6B7280" } };
-  };
-  if (tCRC) {
-    const r = wsP.addRow(["", "TOTAL CR (₡)", "", "", "", "", "", "", "", "", adelantosCRC, netoCRC]);
-    styleTotalRow(r);
-    for (const c of [11, 12]) {
-      r.getCell(c).numFmt = "₡#,##0.00";
-      r.getCell(c).alignment = { horizontal: "right" };
-    }
-    if (tCRC.negativo) r.getCell(12).font = { bold: true, color: { argb: "FFDC2626" } };
-    r.getCell(2).font = { bold: true };
-  }
-  if (tCRC && tCRC.adelantosOtraMoneda > 0) notaOtraMoneda(tCRC.adelantosOtraMoneda, "₡");
-  if (tUSD) {
-    const r = wsP.addRow(["", "TOTAL PA ($)", "", "", "", "", "", "", "", "", adelantosUSD, netoUSD]);
-    styleTotalRow(r);
-    for (const c of [11, 12]) {
-      r.getCell(c).numFmt = "$#,##0.00";
-      r.getCell(c).alignment = { horizontal: "right" };
-    }
-    if (tUSD.negativo) r.getCell(12).font = { bold: true, color: { argb: "FFDC2626" } };
-    r.getCell(2).font = { bold: true };
-  }
-  if (tUSD && tUSD.adelantosOtraMoneda > 0) notaOtraMoneda(tUSD.adelantosOtraMoneda, "$");
-
-  // HOJA 3: Resumen
-  const wsR = wb.addWorksheet("Resumen");
-  wsR.columns = [{ width: 38 }, { width: 20 }];
-  const title = wsR.addRow([`Reporte Semana — ${week.label}`]);
-  title.getCell(1).font = { bold: true, size: 14, color: { argb: BLUE } };
-  wsR.addRow([]);
-
-  const addKV = (label: string, value: string | number, numFmt?: string) => {
-    const r = wsR.addRow([label, value]);
-    r.getCell(1).font = { color: { argb: "FF374151" } };
-    r.getCell(2).font = { bold: true };
-    if (numFmt) r.getCell(2).numFmt = numFmt;
-    r.getCell(2).alignment = { horizontal: "right" };
-    return r;
-  };
-
-  addKV("Período",                  week.label);
-  addKV("Total ventas",             ventas.length,       "#,##0");
-  addKV("Ingresos CRC",             totalVentasCRC,      "₡#,##0.00");
-  addKV("Ingresos USD",             totalVentasUSD,      "$#,##0.00");
-  wsR.addRow([]);
-  addKV("Empleados activos",        empleados.length,    "#,##0");
-  // Neto por pagar + adelantos pagados = costo de planilla (the advances are real cash out).
-  addKV("Salarios netos por pagar — CR (₡)",   netoCRC,          "₡#,##0.00");
-  addKV("Adelantos de salario pagados — CR (₡)", adelantosCRC,   "₡#,##0.00");
-  addKV("Costo de planilla — CR (₡)",          totalSalariosCRC, "₡#,##0.00").getCell(1).font = { bold: true };
-  addKV("Salarios netos por pagar — PA ($)",   netoUSD,          "$#,##0.00");
-  addKV("Adelantos de salario pagados — PA ($)", adelantosUSD,   "$#,##0.00");
-  addKV("Costo de planilla — PA ($)",          totalSalariosUSD, "$#,##0.00").getCell(1).font = { bold: true };
-  wsR.addRow([]);
   const balanceCRC = resumen.CRC.balance;
   const balanceUSD = resumen.USD.balance;
-  const balRow = addKV("Balance neto CRC (ventas − costo de planilla)", balanceCRC, "₡#,##0.00");
-  balRow.getCell(2).font = { bold: true, color: { argb: balanceCRC >= 0 ? "FF166534" : "FFDC2626" } };
-  const balRowUSD = addKV("Balance neto USD (ventas − costo de planilla)", balanceUSD, "$#,##0.00");
-  balRowUSD.getCell(2).font = { bold: true, color: { argb: balanceUSD >= 0 ? "FF166534" : "FFDC2626" } };
-  wsR.addRow([]);
-  addKV("Generado el", new Date().toLocaleString("es-CR"));
 
-  const fmtMonto = (n: number) => n.toLocaleString("es-CR", { minimumFractionDigits: 2 });
-  const buffer = Buffer.from(await wb.xlsx.writeBuffer());
-  const filename = `reporte-semana-${week.start}.xlsx`;
+  const html = renderReporteSemanalHtml({
+    semana: week.label,
+    diasLabels: dayLabels,
+    ventas: ventas.map(v => ({
+      numero: v.numero_factura,
+      fecha: fmtDate(v.fecha),
+      cliente: v.cliente_nombre,
+      telefono: v.cliente_tel,
+      pais: v.pais === "CR" ? "Costa Rica" : "Panamá",
+      moneda: v.moneda,
+      total: Number(v.total),
+    })),
+    ventasTotales: { CRC: totalVentasCRC, USD: totalVentasUSD },
+    empleados: empleadosDetalle.map(emp => ({
+      nombre: emp.nombre,
+      puesto: emp.puesto,
+      pais: emp.pais,
+      moneda: emp.moneda,
+      asistencia: weekDays.map(d => attMap[`${emp.id}_${d}`] ?? 0),
+      dias: emp.dias,
+      adelantos: emp.adelantos,
+      neto: emp.pagado,
+    })),
+    resumen,
+    planillaMonedas: { CRC: Boolean(tCRC), USD: Boolean(tUSD) },
+    generadoEl: new Date().toLocaleString("es-CR", { timeZone: "America/Costa_Rica" }),
+  });
 
   // ── Send via Gmail ──
   try {
@@ -418,39 +242,7 @@ export async function GET(req: NextRequest) {
       mail,
       to:       mail.recipients,
       subject:  `Reporte Semana del ${week.label}`,
-      filename,
-      buffer,
-      html: `
-        <div style="font-family:sans-serif;max-width:520px;margin:0 auto;">
-          <h2 style="color:#1E3A5F;margin-bottom:4px;">Reporte Semanal</h2>
-          <p style="color:#6B7280;margin-top:0;">Semana del <strong>${week.label}</strong></p>
-          <hr style="border:none;border-top:1px solid #E5E7EB;margin:16px 0;">
-          <table style="width:100%;border-collapse:collapse;font-size:14px;">
-            <tr><td style="padding:6px 0;color:#374151;">Ventas registradas</td>
-                <td style="text-align:right;font-weight:600;">${ventas.length}</td></tr>
-            <tr><td style="padding:6px 0;color:#374151;">Ingresos CRC</td>
-                <td style="text-align:right;font-weight:600;">₡ ${totalVentasCRC.toLocaleString("es-CR", { minimumFractionDigits: 2 })}</td></tr>
-            <tr><td style="padding:6px 0;color:#374151;">Ingresos USD</td>
-                <td style="text-align:right;font-weight:600;">$ ${totalVentasUSD.toLocaleString("es-CR", { minimumFractionDigits: 2 })}</td></tr>
-            <tr style="border-top:1px solid #E5E7EB;">
-                <td style="padding:6px 0;color:#374151;">Salarios netos por pagar CR (₡)</td>
-                <td style="text-align:right;font-weight:600;">₡ ${fmtMonto(netoCRC)}</td></tr>
-            <tr><td style="padding:6px 0;color:#374151;">Adelantos pagados CR (₡)</td>
-                <td style="text-align:right;font-weight:600;">₡ ${fmtMonto(adelantosCRC)}</td></tr>
-            <tr><td style="padding:6px 0;color:#374151;"><strong>Costo de planilla CR (₡)</strong></td>
-                <td style="text-align:right;font-weight:700;">₡ ${fmtMonto(totalSalariosCRC)}</td></tr>
-            <tr style="border-top:1px solid #E5E7EB;">
-                <td style="padding:6px 0;color:#374151;">Salarios netos por pagar PA ($)</td>
-                <td style="text-align:right;font-weight:600;">$ ${fmtMonto(netoUSD)}</td></tr>
-            <tr><td style="padding:6px 0;color:#374151;">Adelantos pagados PA ($)</td>
-                <td style="text-align:right;font-weight:600;">$ ${fmtMonto(adelantosUSD)}</td></tr>
-            <tr><td style="padding:6px 0;color:#374151;"><strong>Costo de planilla PA ($)</strong></td>
-                <td style="text-align:right;font-weight:700;">$ ${fmtMonto(totalSalariosUSD)}</td></tr>
-          </table>
-          <hr style="border:none;border-top:1px solid #E5E7EB;margin:16px 0;">
-          <p style="font-size:12px;color:#9CA3AF;">Adjunto el archivo Excel con detalle completo.</p>
-        </div>
-      `,
+      html,
     });
   } catch (err) {
     // Typically Gmail rejecting the credentials. Report it as JSON so the cause is visible to whoever triggered it.

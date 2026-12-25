@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { editSaleHeader, editItemPrice, anularVenta, cambiarEstado, convertirProforma } from "@/modules/sales";
 import type { UpdateSaleHeaderInput, VentaEstado } from "@/modules/sales";
 import { requireAuth } from "@/lib/require-auth";
+import { apiError, errorResponse } from "@/lib/api-error";
 
 type PatchBody =
   | { type: "header"; changes: UpdateSaleHeaderInput; motivo?: string }
@@ -15,7 +16,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const user = await requireAuth();
-  if (!user) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  if (!user) return apiError("UNAUTHORIZED", 401);
 
   const { id: ventaId } = await params;
   const body = await req.json() as PatchBody;
@@ -25,15 +26,15 @@ export async function PATCH(
       await editSaleHeader(ventaId, body.changes, user.id, body.motivo);
     } else if (body.type === "item_price") {
       if (!body.motivo?.trim()) {
-        return NextResponse.json({ error: "El motivo es obligatorio al cambiar un precio." }, { status: 400 });
+        return apiError("PRICE_REASON_REQUIRED", 400);
       }
       await editItemPrice(body.item_id, ventaId, body.new_price, user.id, body.motivo);
     } else if (body.type === "void") {
       if (user.role !== "admin") {
-        return NextResponse.json({ error: "Solo los administradores pueden anular facturas o proformas." }, { status: 403 });
+        return apiError("ADMIN_REQUIRED", 403);
       }
       if (!body.motivo?.trim()) {
-        return NextResponse.json({ error: "El motivo es obligatorio para anular una factura." }, { status: 400 });
+        return apiError("VOID_REASON_REQUIRED", 400);
       }
       await anularVenta(ventaId, user.id, body.motivo);
     } else if (body.type === "estado") {
@@ -42,10 +43,10 @@ export async function PATCH(
       const numeroFactura = await convertirProforma(ventaId, user.id);
       return NextResponse.json({ ok: true, numero_factura: numeroFactura });
     } else {
-      return NextResponse.json({ error: "Tipo de edición no válido" }, { status: 400 });
+      return apiError("INVALID_EDIT_TYPE", 400);
     }
     return NextResponse.json({ ok: true });
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 400 });
+    return errorResponse(e, 400);
   }
 }

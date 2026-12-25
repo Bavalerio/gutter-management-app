@@ -400,12 +400,52 @@
     "roles": {
       "admin": "Admin",
       "member": "Miembro"
-    }
+    },
+    "errorActualizar": "Error al actualizar"
   },
   "tema": {
     "titulo": "Tema",
     "claro": "Claro",
     "oscuro": "Oscuro",
     "sistema": "Automático (sistema)"
+  },
+  "errors": {
+    "UNAUTHORIZED": "No autorizado",
+    "ADMIN_REQUIRED": "Se requieren permisos de administrador",
+    "NOT_FOUND": "No encontrado",
+    "INVALID_DATA": "Datos inválidos",
+    "INCOMPLETE_DATA": "Datos incompletos",
+    "INVALID_JSON": "JSON inválido",
+    "NAME_REQUIRED": "El nombre es requerido",
+    "NAME_EMPTY": "El nombre no puede estar vacío",
+    "INVALID_COUNTRY": "País inválido",
+    "INVALID_STATE": "Estado inválido",
+    "INVALID_EDIT_TYPE": "Tipo de edición no válido",
+    "INVALID_LOCALE": "Idioma inválido",
+    "WEEK_REQUIRED": "Parámetro 'week' requerido",
+    "INVALID_ATTENDANCE_VALUE": "valor debe ser 0, 0.5 o 1",
+    "VOID_REASON_REQUIRED": "El motivo es obligatorio para anular una factura.",
+    "PRICE_REASON_REQUIRED": "El motivo es obligatorio al cambiar un precio.",
+    "INVOICE_NOT_FOUND": "Factura no encontrada",
+    "ITEM_NOT_FOUND": "Item no encontrado",
+    "CONTRACT_NOT_FOUND": "Contrato no encontrado",
+    "CLIENT_NOT_FOUND": "Cliente no encontrado",
+    "EMPLOYEE_NOT_FOUND": "Empleado no encontrado",
+    "ADVANCE_NOT_FOUND": "Adelanto no encontrado",
+    "PROFORMA_NOT_FOUND": "Proforma no encontrada",
+    "SALE_NEEDS_ITEM": "La venta debe tener al menos un artículo.",
+    "INVOICE_VOIDED_STATE": "No se puede cambiar el estado de una factura anulada",
+    "INVOICE_VOIDED_EDIT": "No se puede modificar una factura anulada",
+    "ALREADY_VOIDED": "Factura no encontrada o ya fue anulada",
+    "ALREADY_INVOICE": "El documento ya es una factura",
+    "PROFORMA_VOIDED": "No se puede convertir una proforma anulada",
+    "STOCK_INSUFFICIENT": "Stock insuficiente para {tipo} ID: {id}",
+    "MATERIAL_REQUIRED": "Seleccione un artículo del inventario para este tipo de línea",
+    "MATERIAL_TYPE_MISMATCH": "El artículo no corresponde al tipo de línea",
+    "CONTRACT_NOT_DRAFT": "Solo se pueden editar contratos en borrador",
+    "CURRENCY_MISMATCH": "El {campo} del adelanto ({recibido}) debe coincidir con el del empleado ({esperado})",
+    "MAIL_NOT_CONFIGURED": "Falta configurar variables de entorno de correo: {vars}",
+    "EMAIL_SEND_FAILED": "No se pudo enviar el correo",
+    "INTERNAL_ERROR": "Ocurrió un error inesperado. Intente de nuevo."
   }
 }

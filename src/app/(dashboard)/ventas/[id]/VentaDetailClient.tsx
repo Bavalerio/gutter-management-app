@@ -1,14 +1,18 @@
 "use client";
 
 import { useState } from "react";
+import useSWR from "swr";
 import { useRouter } from "next/navigation";
 import { Pencil, X, Check, ChevronDown, ChevronUp, Loader2, Plus, Ban, FileDown } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import { formatCurrency, formatDate, paisLabel } from "@/lib/utils";
 import type { Venta, VentaItem, VentaAuditLog, VentaEstado } from "@/modules/sales";
+import { PHYSICAL_ITEM_TYPES } from "@/modules/sales/item-types";
+import type { InventoryItem } from "@/modules/inventory/types";
 import { useSavingAction } from "@/hooks/useSavingAction";
 import { IconButton } from "@/components/ui/IconButton";
+import { translateApiError } from "@/lib/error-i18n";
 
 const ESTADO_COLORS: Record<VentaEstado, string> = {
   pendiente: "text-yellow-700 bg-yellow-50 border-yellow-200",
@@ -70,6 +74,8 @@ interface Props {
 export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Props) {
   const t = useTranslations("ventas");
   const tc = useTranslations("common");
+  const te = useTranslations("errors");
+  const ti = useTranslations("inventario");
   const router = useRouter();
   const [venta, setVenta]       = useState(initial);
   const [auditLog, setAuditLog] = useState(initialLog);
@@ -99,6 +105,13 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
   // Add-line state
   const [showAddLine, setShowAddLine] = useState(false);
   const [addType, setAddType]         = useState("servicio");
+  const [addItemId, setAddItemId]     = useState("");
+  const addIsPhysical = (PHYSICAL_ITEM_TYPES as readonly string[]).includes(addType);
+  const { data: stockItems } = useSWR<InventoryItem[]>(
+    showAddLine && addIsPhysical ? "/api/inventario" : null,
+    (url: string) => fetch(url).then(r => r.json()),
+  );
+  const stockOptions = (stockItems ?? []).filter(i => i.categoria === addType);
   const [addDesc, setAddDesc]         = useState("");
   const [addQty, setAddQty]           = useState("1");
   const [addPrice, setAddPrice]       = useState("");
@@ -150,7 +163,7 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
         router.refresh();
       } else {
         const j = await res.json();
-        toast.error(j.error ?? t("errorCambiarEstado"));
+        toast.error(translateApiError(te, j, t("errorCambiarEstado")));
       }
     } catch {
       toast.error(t("errorCambiarEstado"));
@@ -173,7 +186,7 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
         await Promise.all([reloadVenta(), reloadAuditLog()]);
         router.refresh();
       } else {
-        toast.error(j.error ?? t("errorConvertir"));
+        toast.error(translateApiError(te, j, t("errorConvertir")));
       }
     } catch {
       toast.error(t("errorConvertir"));
@@ -219,7 +232,7 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
         router.refresh();
       } else {
         const j = await res.json();
-        toast.error(j.error ?? t("errorGuardar"));
+        toast.error(translateApiError(te, j, t("errorGuardar")));
       }
     } catch {
       toast.error(t("errorGuardar"));
@@ -249,7 +262,7 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
         router.refresh();
       } else {
         const j = await res.json();
-        toast.error(j.error ?? t("errorGuardar"));
+        toast.error(translateApiError(te, j, t("errorGuardar")));
       }
     } catch {
       toast.error(t("errorGuardar"));
@@ -259,6 +272,7 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
   async function saveAddLine() {
     const qty   = parseFloat(addQty);
     const price = parseFloat(addPrice);
+    if (addIsPhysical && !addItemId) { toast.error(t("articuloRequerido", { tipo: itemTypes.find(it => it.value === addType)?.label ?? addType })); return; }
     if (!addDesc.trim())           { toast.error(t("descRequerida")); return; }
     if (isNaN(qty)  || qty  <= 0)  { toast.error(t("cantInvalida")); return; }
     if (isNaN(price) || price < 0) { toast.error(t("precioInvalido")); return; }
@@ -270,6 +284,7 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             item_type: addType,
+            item_id: addIsPhysical ? addItemId : undefined,
             descripcion: addDesc.trim(),
             cantidad: qty,
             precio_unitario: price,
@@ -281,12 +296,12 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
         await reloadVenta();
         reloadAuditLog();
         setShowAddLine(false);
-        setAddDesc(""); setAddQty("1"); setAddPrice(""); setAddType("servicio");
+        setAddDesc(""); setAddQty("1"); setAddPrice(""); setAddType("servicio"); setAddItemId("");
         toast.success(t("lineaAgregadaOk"));
         router.refresh();
       } else {
         const j = await res.json();
-        toast.error(j.error ?? t("errorAgregarLinea"));
+        toast.error(translateApiError(te, j, t("errorAgregarLinea")));
       }
     } catch {
       toast.error(t("errorAgregarLinea"));
@@ -503,18 +518,37 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
                     <select
                       className="input text-xs py-1 w-32"
                       value={addType}
-                      onChange={e => setAddType(e.target.value)}
+                      onChange={e => { setAddType(e.target.value); setAddItemId(""); setAddDesc(""); setAddPrice(""); }}
                     >
                       {itemTypes.map(it => (
                         <option key={it.value} value={it.value}>{it.label}</option>
                       ))}
                     </select>
-                    <input
-                      className="input text-xs py-1 flex-1"
-                      placeholder={tc("descripcion")}
-                      value={addDesc}
-                      onChange={e => setAddDesc(e.target.value)}
-                    />
+                    {addIsPhysical ? (
+                      <select
+                        className="input text-xs py-1 flex-1"
+                        value={addItemId}
+                        onChange={e => {
+                          const found = stockOptions.find(o => o.id === e.target.value);
+                          setAddItemId(e.target.value);
+                          setAddDesc(found ? found.nombre : "");
+                          // Inventory prices are in colones; only prefill when the invoice is in colones too.
+                          setAddPrice(found && venta.moneda === "CRC" && found.precio != null ? String(found.precio) : "");
+                        }}
+                      >
+                        <option value="">{t("seleccionarArticulo")}</option>
+                        {stockOptions.map(o => (
+                          <option key={o.id} value={o.id}>{o.nombre} — {o.cantidad} {ti("disponible")}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        className="input text-xs py-1 flex-1"
+                        placeholder={tc("descripcion")}
+                        value={addDesc}
+                        onChange={e => setAddDesc(e.target.value)}
+                      />
+                    )}
                   </div>
                 </td>
                 <td className="px-3 py-2">
@@ -549,7 +583,7 @@ export function VentaDetailClient({ venta: initial, auditLog: initialLog }: Prop
                     <IconButton
                       label={tc("cancelar")}
                       side="top"
-                      onClick={() => { setShowAddLine(false); setAddDesc(""); setAddQty("1"); setAddPrice(""); }}
+                      onClick={() => { setShowAddLine(false); setAddDesc(""); setAddQty("1"); setAddPrice(""); setAddItemId(""); }}
                       className="p-1.5 text-gray-400 hover:text-gray-600"
                       disabled={savingLine}
                     >

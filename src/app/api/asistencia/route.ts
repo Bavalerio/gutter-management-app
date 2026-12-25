@@ -1,15 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/require-auth";
 import { fetchEmpleados, fetchWeekAttendance, upsertAsistencia } from "@/modules/personal";
+import { apiError, errorResponse } from "@/lib/api-error";
 
 // GET /api/asistencia?week=YYYY-MM-DD (Monday of the week)
 export async function GET(req: NextRequest) {
   const user = await requireAuth();
-  if (!user) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
-  if (user.role !== "admin") return NextResponse.json({ error: "Se requieren permisos de administrador" }, { status: 403 });
+  if (!user) return apiError("UNAUTHORIZED", 401);
+  if (user.role !== "admin") return apiError("ADMIN_REQUIRED", 403);
 
   const week = req.nextUrl.searchParams.get("week");
-  if (!week) return NextResponse.json({ error: "Parámetro 'week' requerido" }, { status: 400 });
+  if (!week) return apiError("WEEK_REQUIRED", 400);
 
   try {
     const [empleados, records] = await Promise.all([
@@ -18,7 +19,7 @@ export async function GET(req: NextRequest) {
     ]);
     return NextResponse.json({ empleados, records, weekStart: week });
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+    return errorResponse(e, 500);
   }
 }
 
@@ -26,8 +27,8 @@ export async function GET(req: NextRequest) {
 // valor: 0 = absent, 0.5 = half day, 1 = full day
 export async function POST(req: NextRequest) {
   const user = await requireAuth();
-  if (!user) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
-  if (user.role !== "admin") return NextResponse.json({ error: "Se requieren permisos de administrador" }, { status: 403 });
+  if (!user) return apiError("UNAUTHORIZED", 401);
+  if (user.role !== "admin") return apiError("ADMIN_REQUIRED", 403);
 
   const { personal_id, fecha, valor } = await req.json() as {
     personal_id: string;
@@ -36,13 +37,13 @@ export async function POST(req: NextRequest) {
   };
 
   if (![0, 0.5, 1].includes(valor)) {
-    return NextResponse.json({ error: "valor debe ser 0, 0.5 o 1" }, { status: 400 });
+    return apiError("INVALID_ATTENDANCE_VALUE", 400);
   }
 
   try {
     const record = await upsertAsistencia(personal_id, fecha, valor, user.id);
     return NextResponse.json(record);
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 400 });
+    return errorResponse(e, 400);
   }
 }

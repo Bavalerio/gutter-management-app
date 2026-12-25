@@ -9,6 +9,7 @@ import { useTranslations } from "next-intl";
 import type { InventoryItemType } from "@/modules/inventory";
 import { useSavingAction } from "@/hooks/useSavingAction";
 import { IconButton } from "@/components/ui/IconButton";
+import { translateApiError } from "@/lib/error-i18n";
 
 // ── Schemas ──────────────────────────────────────────────────────────────────
 
@@ -95,6 +96,7 @@ interface Props {
 export function ItemFormModal({ type, typeLabel, initialData, onClose, onSaved }: Props) {
   const t = useTranslations("inventario");
   const tc = useTranslations("common");
+  const te = useTranslations("errors");
   const { saving, run } = useSavingAction();
   const isEditing = !!initialData?.id;
 
@@ -121,7 +123,7 @@ export function ItemFormModal({ type, typeLabel, initialData, onClose, onSaved }
         onSaved();
       } else {
         const j = await res.json();
-        toast.error(j.error ?? tc("errorGuardar"));
+        toast.error(translateApiError(te, j, tc("errorGuardar")));
       }
     } catch {
       toast.error(tc("errorGuardar"));

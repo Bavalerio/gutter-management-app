@@ -11,6 +11,7 @@ import {
   voidSale, addVentaItem, updateVentaEstado, convertProformaToSale,
 } from "./queries";
 import type { CreateVentaInput, SaleFilters } from "./types";
+import { AppError } from "@/lib/errors";
 
 export const getSales        = (filters?: SaleFilters) => fetchSales(filters);
 export const getSaleById     = (id: string) => fetchSaleById(id);
@@ -25,7 +26,7 @@ export const convertirProforma = convertProformaToSale;
 
 export async function createSale(input: CreateVentaInput): Promise<string> {
   if (!input.items || input.items.length === 0) {
-    throw new Error("La venta debe tener al menos un artículo.");
+    throw new AppError("SALE_NEEDS_ITEM");
   }
   return insertSaleAtomic(input);
 }

@@ -10,6 +10,7 @@ import type { Transaction, FinanceFilters } from "@/modules/finance";
 import type { Moneda, Pais } from "@/modules/sales";
 import { useSavingAction } from "@/hooks/useSavingAction";
 import { IconButton } from "@/components/ui/IconButton";
+import { translateApiError } from "@/lib/error-i18n";
 
 // ── Filter bar ────────────────────────────────────────────────────────────────
 function FilterBar({ filters }: { filters: FinanceFilters }) {
@@ -165,6 +166,7 @@ export function FinanzasClient({ transactions, userId, filters }: Props) {
 function TransactionModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const t = useTranslations("finanzas");
   const tc = useTranslations("common");
+  const te = useTranslations("errors");
   const { saving, run } = useSavingAction();
   const [tipo, setTipo] = useState<"ingreso" | "egreso">("egreso");
   const [monto, setMonto] = useState("");
@@ -195,7 +197,7 @@ function TransactionModal({ onClose, onSaved }: { onClose: () => void; onSaved: 
         onSaved();
       } else {
         const j = await res.json();
-        toast.error(j.error ?? tc("errorGuardar"));
+        toast.error(translateApiError(te, j, tc("errorGuardar")));
       }
     } catch {
       toast.error(tc("errorGuardar"));

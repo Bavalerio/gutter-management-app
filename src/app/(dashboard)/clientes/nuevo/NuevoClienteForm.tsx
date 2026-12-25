@@ -7,10 +7,12 @@ import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 import type { IdTipo } from "@/modules/clientes";
 import { useSavingAction } from "@/hooks/useSavingAction";
+import { translateApiError } from "@/lib/error-i18n";
 
 export function NuevoClienteForm() {
   const t = useTranslations("clientes");
   const tc = useTranslations("common");
+  const te = useTranslations("errors");
   const router = useRouter();
 
   const [nombre,   setNombre]   = useState("");
@@ -57,7 +59,7 @@ export function NuevoClienteForm() {
         router.push(`/clientes/${data.id}`);
       } else {
         const j = await res.json();
-        toast.error(j.error ?? t("errorGuardar"));
+        toast.error(translateApiError(te, j, t("errorGuardar")));
       }
     } catch {
       toast.error(t("errorGuardar"));

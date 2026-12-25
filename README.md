@@ -15,7 +15,7 @@ The UI is bilingual (Spanish / English) and has light, dark and system themes.
 | Contracts | Draft contracts are editable, every change is recorded with the user, status flow draft / signed / cancelled, PDF export |
 | Finance | Income and expenses per country (sales post income automatically), admin only |
 | Payroll | Weekly attendance, salary advances and net pay per employee, admin only |
-| Weekly report | Excel report emailed every Monday 8:00 a.m. (Costa Rica time) |
+| Weekly report | HTML email with summary, sales and payroll tables, sent every Monday 8:00 a.m. (Costa Rica time) |
 | Settings | Profile, default country, user and role management (admin only) |
 
 Roles: **admin** (everything) and **member** (no dashboard, finance, payroll, voiding invoices, deactivating customers or user management).
@@ -27,7 +27,7 @@ Roles: **admin** (everything) and **member** (no dashboard, finance, payroll, vo
 - [Clerk](https://clerk.com) for authentication
 - [Supabase](https://supabase.com) Postgres, accessed server-side with [Drizzle ORM](https://orm.drizzle.team) and `postgres`
 - [next-intl](https://next-intl.dev) for i18n, [SWR](https://swr.vercel.app) for client data fetching, [react-hook-form](https://react-hook-form.com) + [zod](https://zod.dev) for forms
-- [@react-pdf/renderer](https://react-pdf.org) for PDFs, [ExcelJS](https://github.com/exceljs/exceljs) and [Nodemailer](https://nodemailer.com) for the weekly report
+- [@react-pdf/renderer](https://react-pdf.org) for PDFs, [Nodemailer](https://nodemailer.com) for the weekly report email
 - [Vitest](https://vitest.dev) + Testing Library for tests, ESLint for linting
 - Deployed on [Vercel](https://vercel.com)
 
@@ -124,12 +124,12 @@ Business rules such as creating a sale, voiding it or converting a proforma run 
 
 Defined in `vercel.json` and protected by `CRON_SECRET`:
 
-- `GET /api/reports/weekly` — Mondays 14:00 UTC, builds and emails the weekly Excel report.
+- `GET /api/reports/weekly` — Mondays 14:00 UTC, builds the weekly report and emails it as HTML tables. Requires `CRON_SECRET` (rejects everything if it is not configured).
 - `GET /api/health/keepalive` — every 2 days, runs `SELECT 1` so the free Supabase project is not paused for inactivity. A GitHub Actions workflow (`.github/workflows/keepalive.yml`) pings the same endpoint as a backup.
 
 ## CI/CD
 
-- **CI** (`.github/workflows/ci.yml`): lint, typecheck, tests and build on every pull request and on pushes to `main` / `develop`, plus a non-blocking production dependency audit.
+- **CI** (`.github/workflows/ci.yml`): lint, typecheck, tests and build on every pull request and on pushes to `main` / `develop`; a `database` job that applies every migration plus the seed to a fresh Supabase Postgres and runs the full suite including the database integration tests; and a blocking production dependency audit (`npm audit --omit=dev --audit-level=high`).
 - **Manual runs** (Actions tab, "Run workflow"): `Supabase keepalive` pings the keep-alive endpoint, and `Weekly report (manual run)` generates and emails the weekly report on demand (optionally for a given Monday). The latter sends the real email.
 - **Deploys**: Vercel builds previews for branches and deploys `main` to production.
 - Required GitHub Actions secrets: `CRON_SECRET`, `APP_URL`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`.

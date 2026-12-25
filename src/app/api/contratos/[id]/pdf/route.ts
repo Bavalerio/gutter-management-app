@@ -5,17 +5,18 @@ import { requireAuth } from "@/lib/require-auth";
 import { getContratoById } from "@/modules/contratos";
 import { ContratoPDF } from "@/components/pdf/ContratoPDF";
 import React from "react";
+import { apiError } from "@/lib/api-error";
 
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const user = await requireAuth();
-  if (!user) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  if (!user) return apiError("UNAUTHORIZED", 401);
 
   const { id } = await params;
   const contrato = await getContratoById(id);
-  if (!contrato) return NextResponse.json({ error: "No encontrado" }, { status: 404 });
+  if (!contrato) return apiError("NOT_FOUND", 404);
 
   const element = React.createElement(
     ContratoPDF,

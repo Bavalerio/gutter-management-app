@@ -400,12 +400,52 @@
     "roles": {
       "admin": "Admin",
       "member": "Member"
-    }
+    },
+    "errorActualizar": "Error updating"
   },
   "tema": {
     "titulo": "Theme",
     "claro": "Light",
     "oscuro": "Dark",
     "sistema": "Automatic (system)"
+  },
+  "errors": {
+    "UNAUTHORIZED": "Not authorized",
+    "ADMIN_REQUIRED": "Administrator permissions are required",
+    "NOT_FOUND": "Not found",
+    "INVALID_DATA": "Invalid data",
+    "INCOMPLETE_DATA": "Incomplete data",
+    "INVALID_JSON": "Invalid JSON",
+    "NAME_REQUIRED": "The name is required",
+    "NAME_EMPTY": "The name cannot be empty",
+    "INVALID_COUNTRY": "Invalid country",
+    "INVALID_STATE": "Invalid status",
+    "INVALID_EDIT_TYPE": "Invalid edit type",
+    "INVALID_LOCALE": "Invalid language",
+    "WEEK_REQUIRED": "The 'week' parameter is required",
+    "INVALID_ATTENDANCE_VALUE": "Value must be 0, 0.5 or 1",
+    "VOID_REASON_REQUIRED": "A reason is required to void an invoice.",
+    "PRICE_REASON_REQUIRED": "A reason is required to change a price.",
+    "INVOICE_NOT_FOUND": "Invoice not found",
+    "ITEM_NOT_FOUND": "Item not found",
+    "CONTRACT_NOT_FOUND": "Contract not found",
+    "CLIENT_NOT_FOUND": "Customer not found",
+    "EMPLOYEE_NOT_FOUND": "Employee not found",
+    "ADVANCE_NOT_FOUND": "Advance not found",
+    "PROFORMA_NOT_FOUND": "Proforma not found",
+    "SALE_NEEDS_ITEM": "A sale needs at least one item.",
+    "INVOICE_VOIDED_STATE": "The status of a voided invoice cannot be changed",
+    "INVOICE_VOIDED_EDIT": "A voided invoice cannot be modified",
+    "ALREADY_VOIDED": "Invoice not found or already voided",
+    "ALREADY_INVOICE": "This document is already an invoice",
+    "PROFORMA_VOIDED": "A voided proforma cannot be converted",
+    "STOCK_INSUFFICIENT": "Not enough stock for {tipo} ID: {id}",
+    "MATERIAL_REQUIRED": "Select an inventory item for this line type",
+    "MATERIAL_TYPE_MISMATCH": "The item does not match the line type",
+    "CONTRACT_NOT_DRAFT": "Only draft contracts can be edited",
+    "CURRENCY_MISMATCH": "The advance's {campo} ({recibido}) must match the employee's ({esperado})",
+    "MAIL_NOT_CONFIGURED": "Missing email environment variables: {vars}",
+    "EMAIL_SEND_FAILED": "The email could not be sent",
+    "INTERNAL_ERROR": "Something went wrong. Please try again."
   }
 }

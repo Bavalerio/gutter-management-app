@@ -6,6 +6,7 @@ const { requireAuth, updateContrato } = vi.hoisted(() => ({ requireAuth: vi.fn()
 vi.mock("@/lib/require-auth", () => ({ requireAuth }));
 vi.mock("@/modules/contratos", () => ({ updateContrato, updateContratoEstado: vi.fn() }));
 
+import { AppError } from "@/lib/errors";
 import { PUT } from "@/app/api/contratos/[id]/route";
 
 const valid = {
@@ -43,12 +44,12 @@ describe("PUT /api/contratos/[id]", () => {
   });
 
   it("returns 409 when the contract is no longer a draft", async () => {
-    updateContrato.mockRejectedValue(new Error("Solo se pueden editar contratos en borrador"));
+    updateContrato.mockRejectedValue(new AppError("CONTRACT_NOT_DRAFT"));
     expect((await call(valid)).status).toBe(409);
   });
 
   it("returns 404 when the contract does not exist", async () => {
-    updateContrato.mockRejectedValue(new Error("Contrato no encontrado"));
+    updateContrato.mockRejectedValue(new AppError("CONTRACT_NOT_FOUND"));
     expect((await call(valid)).status).toBe(404);
   });
 });
