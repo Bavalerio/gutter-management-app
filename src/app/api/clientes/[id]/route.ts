@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth, requireAdmin } from "@/lib/require-auth";
 import { getClienteById, updateCliente, deactivateCliente } from "@/modules/clientes";
-import { apiError } from "@/lib/api-error";
+import { apiError, errorResponse } from "@/lib/api-error";
+import { normalizeEmail } from "@/modules/clientes/validation";
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const user = await requireAuth();
@@ -25,8 +26,16 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return apiError("NAME_EMPTY", 400);
   }
 
-  const updated = await updateCliente(id, { nombre: nombre?.trim(), telefono, email, pais, id_tipo, id_numero, notas });
-  return NextResponse.json(updated);
+  if (pais !== undefined && !["CR", "PA"].includes(pais)) {
+    return apiError("INVALID_COUNTRY", 400);
+  }
+
+  try {
+    const updated = await updateCliente(id, { nombre: nombre?.trim(), telefono, email: normalizeEmail(email), pais, id_tipo, id_numero, notas });
+    return NextResponse.json(updated);
+  } catch (e) {
+    return errorResponse(e, 400);
+  }
 }
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {

@@ -15,6 +15,8 @@ import {
 } from "./queries/items";
 
 import type { InventoryItemType, InventorySummary, LowStockAlert } from "./types";
+import { AppError } from "@/lib/errors";
+import { getItemSchema } from "./schemas";
 
 export { fetchItems, fetchItemById, createInventoryItem, updateInventoryItem, deleteInventoryItem };
 
@@ -155,8 +157,15 @@ function normalizeItem(type: InventoryItemType, data: Record<string, unknown>) {
 
 // ── CRUD wrappers (receive flat form data) ────────────────────────────────────
 
+/** Rejects data the form would have rejected (negative quantities, missing names...). */
+function assertValidItemData(type: InventoryItemType, data: unknown): Record<string, unknown> {
+  const schema = getItemSchema(type);
+  if (!schema || !data || typeof data !== "object" || !schema.safeParse(data).success) throw new AppError("INVALID_DATA");
+  return data as Record<string, unknown>;
+}
+
 export async function createItem(type: InventoryItemType, data: unknown) {
-  const d = data as Record<string, unknown>;
+  const d = assertValidItemData(type, data);
   const normalized = normalizeItem(type, d);
   return createInventoryItem({
     categoria:  type,
@@ -166,7 +175,7 @@ export async function createItem(type: InventoryItemType, data: unknown) {
 }
 
 export async function updateItem(type: InventoryItemType, id: string, data: unknown) {
-  const d = data as Record<string, unknown>;
+  const d = assertValidItemData(type, data);
   const normalized = normalizeItem(type, d);
   return updateInventoryItem(id, {
     ...normalized,

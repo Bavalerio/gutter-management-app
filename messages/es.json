@@ -241,7 +241,9 @@
     "eliminarTitulo": "Eliminar \"{nombre}\"",
     "eliminarDesc": "Esta acción no se puede deshacer.",
     "eliminado": "\"{nombre}\" eliminado",
-    "errorEliminar": "Error al eliminar"
+    "errorEliminar": "Error al eliminar",
+    "articuloCreado": "Artículo creado",
+    "articuloActualizado": "Artículo actualizado"
   },
   "finanzas": {
     "title": "Finanzas",
@@ -447,6 +449,7 @@
     "MAIL_NOT_CONFIGURED": "Falta configurar variables de entorno de correo: {vars}",
     "EMAIL_SEND_FAILED": "No se pudo enviar el correo",
     "INTERNAL_ERROR": "Ocurrió un error inesperado. Intente de nuevo.",
-    "INVALID_AMOUNT": "Monto o cantidad inválidos"
+    "INVALID_AMOUNT": "Monto o cantidad inválidos",
+    "INVALID_EMAIL": "Correo electrónico inválido"
   }
 }

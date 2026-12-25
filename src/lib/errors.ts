@@ -17,6 +17,7 @@ export const ERROR_MESSAGES = {
   INVALID_COUNTRY: "País inválido",
   INVALID_STATE: "Estado inválido",
   INVALID_AMOUNT: "Monto o cantidad inválidos",
+  INVALID_EMAIL: "Correo electrónico inválido",
   INVALID_EDIT_TYPE: "Tipo de edición no válido",
   INVALID_LOCALE: "Idioma inválido",
   WEEK_REQUIRED: "Parámetro 'week' requerido",

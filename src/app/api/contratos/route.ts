@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuth } from "@/lib/require-auth";
 import { fetchContratos, createContrato } from "@/modules/contratos";
-import type { CreateContratoInput } from "@/modules/contratos";
-import { apiError } from "@/lib/api-error";
+import { validateContratoInput } from "@/modules/contratos/validation";
+import { apiError, errorResponse } from "@/lib/api-error";
 
 export async function GET() {
   const user = await requireAuth();
@@ -16,11 +16,11 @@ export async function POST(req: NextRequest) {
   const user = await requireAuth();
   if (!user) return apiError("UNAUTHORIZED", 401);
 
-  const body = await req.json() as Omit<CreateContratoInput, "created_by">;
-  if (!body.cliente_nombre?.trim() || !body.descripcion?.trim() || !body.monto) {
-    return apiError("INCOMPLETE_DATA", 400);
+  try {
+    const input = validateContratoInput(await req.json().catch(() => null));
+    const contrato = await createContrato({ ...input, created_by: user.id });
+    return NextResponse.json(contrato, { status: 201 });
+  } catch (e) {
+    return errorResponse(e, 400);
   }
-
-  const contrato = await createContrato({ ...body, created_by: user.id });
-  return NextResponse.json(contrato, { status: 201 });
 }
