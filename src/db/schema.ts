@@ -140,7 +140,7 @@ export const adelantosSalario = pgTable("adelantos_salario", {
   monto:       numeric("monto", { precision: 12, scale: 2 }).notNull(),
   moneda:      text("moneda").notNull().default("CRC"),
   pais:        text("pais").notNull().default("CR"),
-  fecha:       date("fecha").notNull().default(sql`CURRENT_DATE`),
+  fecha:       date("fecha").notNull().default(sql`public.business_today('CR')`),
   nota:        text("nota"),
   created_by:  text("created_by").references(() => profiles.id, { onDelete: "set null" }),
   created_at:  timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

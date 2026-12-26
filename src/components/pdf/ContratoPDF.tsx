@@ -1,5 +1,6 @@
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
 import type { Contrato } from "@/modules/contratos/types";
+import { BUSINESS_TIMEZONES, DEFAULT_COUNTRY, type BusinessCountry } from "@/lib/business-date";
 
 const styles = StyleSheet.create({
   page: {
@@ -101,8 +102,10 @@ interface Props {
 export function ContratoPDF({ contrato }: Props) {
   const paisLabel = contrato.pais === "CR" ? "Costa Rica" : "Panamá";
   const legalText = contrato.pais === "CR" ? LEGAL_CR : LEGAL_PA;
+  // Issue date on the contract's country calendar (the server clock is UTC, a day ahead after 6 p.m. in Costa Rica).
   const fechaEmision = new Date(contrato.created_at).toLocaleDateString("es-CR", {
     year: "numeric", month: "long", day: "numeric",
+    timeZone: BUSINESS_TIMEZONES[contrato.pais as BusinessCountry] ?? BUSINESS_TIMEZONES[DEFAULT_COUNTRY],
   });
 
   const idTipoLabel: Record<string, string> = {

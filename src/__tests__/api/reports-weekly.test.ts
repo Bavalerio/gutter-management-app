@@ -144,6 +144,27 @@ describe("GET /api/reports/weekly", () => {
     expect(state.upserts).toHaveLength(0);
   });
 
+  it("rejects a malformed week parameter with 400 instead of crashing", async () => {
+    seed({ ventas: [], personal: [], asistencia: [], adelantos: [] });
+    for (const week of ["garbage", "2026-13-45", "21/12/2026", ""]) {
+      const res = await GET(new NextRequest(`http://localhost/api/reports/weekly?week=${encodeURIComponent(week)}`, { headers: { authorization: `Bearer ${SECRET}` } }));
+      expect(res.status, week).toBe(week === "" ? 200 : 400);
+    }
+  });
+
+  it("with no ?week the cron run (Monday 08:00 in Costa Rica) reports the week that just ended", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-28T14:00:00Z"));
+      seed({ ventas: [], personal: [], asistencia: [], adelantos: [] });
+      const res = await GET(new NextRequest("http://localhost/api/reports/weekly", { headers: { authorization: `Bearer ${SECRET}` } }));
+      expect(res.status).toBe(200);
+      expect(mockFetchAdelantos).toHaveBeenCalledWith(undefined, "2026-12-21", "2026-12-26");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("emails the report as HTML tables with no attachment", async () => {
     seed({ ventas: [venta(1, "CRC", 250_000)], personal: [empleado("a", "CRC", 300_000)], asistencia: semanaCompleta("a"), adelantos: [] });
     await runReport();

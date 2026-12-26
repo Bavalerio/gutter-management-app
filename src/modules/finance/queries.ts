@@ -1,6 +1,8 @@
 import { db, schema } from "@/db";
 import { eq, asc, desc, gte, lte, ilike, and, sql } from "drizzle-orm";
 import type { Transaction, CreateTransactionInput, FinanceFilters, BalanceRow, FinanceSummary } from "./types";
+import { todayIn } from "@/lib/business-date";
+import type { DbExecutor } from "@/db/executor";
 
 function toModel(r: typeof schema.finanzas.$inferSelect): Transaction {
   return {
@@ -29,13 +31,13 @@ export async function fetchTransactions(filters?: FinanceFilters): Promise<Trans
   return rows.map(toModel);
 }
 
-export async function insertTransaction(input: CreateTransactionInput): Promise<Transaction> {
-  const rows = await db.insert(schema.finanzas).values({
+export async function insertTransaction(input: CreateTransactionInput, executor: DbExecutor = db): Promise<Transaction> {
+  const rows = await executor.insert(schema.finanzas).values({
     tipo:        input.tipo,
     monto:       String(input.monto),
     descripcion: input.descripcion,
     categoria:   input.categoria ?? null,
-    fecha:       input.fecha ?? new Date().toISOString().slice(0, 10),
+    fecha:       input.fecha ?? todayIn(input.pais),
     moneda:      input.moneda,
     pais:        input.pais,
     created_by:  input.created_by,

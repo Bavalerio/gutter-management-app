@@ -3,6 +3,7 @@ import { eq, desc, gte, lte, and, sql, ilike, or } from "drizzle-orm";
 import { AppError } from "@/lib/errors";
 import type { DbExecutor } from "@/db/executor";
 import { PHYSICAL_ITEM_TYPES } from "./item-types";
+import { MAX_AMOUNT, assertValidLineAmounts } from "./amounts";
 import type {
   Venta, CreateVentaInput, SaleFilters, SalesSummary,
   UpdateSaleHeaderInput, VentaAuditLog, AddVentaItemInput,
@@ -146,7 +147,7 @@ export async function updateSaleHeader(
   });
 }
 
-const PRICE_MAX = 9_999_999_999.99;
+const PRICE_MAX = MAX_AMOUNT;
 
 export async function updateItemPrice(
   itemId: string,
@@ -267,6 +268,10 @@ export async function addVentaItem(
   userId: string,
   executor: DbExecutor = db,
 ): Promise<void> {
+  // Validate before touching the database: bad numbers are a 400, not a constraint violation (500).
+  const { cantidad, precio_unitario } = assertValidLineAmounts(item.cantidad, item.precio_unitario);
+  item = { ...item, cantidad, precio_unitario };
+
   await executor.transaction(async tx => {
     const [venta] = await tx.select({ anulada: schema.ventas.anulada, tipo: schema.ventas.tipo })
       .from(schema.ventas)

@@ -17,6 +17,7 @@ import type { DbExecutor } from "@/db/executor";
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import type { Adelanto, CreateAdelantoInput, Moneda, Pais, UpdateAdelantoInput } from "./types";
 import { AdelantoNoEncontradoError, EmpleadoNoEncontradoError, MonedaNoCoincideError } from "./adelantos-errors";
+import { todayIn } from "@/lib/business-date";
 
 export { AdelantoNoEncontradoError, EmpleadoNoEncontradoError, MonedaNoCoincideError };
 
@@ -137,7 +138,7 @@ export async function createAdelanto(input: CreateAdelantoInput, executor: DbExe
       monto:       String(input.monto),
       moneda:      emp.moneda,
       pais:        emp.pais,
-      ...(input.fecha !== undefined && { fecha: input.fecha }),
+      fecha:       input.fecha ?? todayIn(emp.pais),
       nota:        input.nota ?? null,
       created_by:  input.created_by ?? null,
     }).returning();
