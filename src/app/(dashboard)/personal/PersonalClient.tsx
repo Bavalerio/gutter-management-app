@@ -14,21 +14,13 @@ import { useSavingAction } from "@/hooks/useSavingAction";
 import { IconButton } from "@/components/ui/IconButton";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { translateApiError } from "@/lib/error-i18n";
+import { DEFAULT_COUNTRY, dateFromYmd, mondayOf, todayIn, toYmd } from "@/lib/business-date";
 
 // ── Date helpers ──────────────────────────────────────────────────────────────
 
-function getMondayOf(d: Date): Date {
-  const day = d.getDay();
-  const diff = day === 0 ? -6 : 1 - day;
-  const monday = new Date(d);
-  monday.setDate(d.getDate() + diff);
-  monday.setHours(0, 0, 0, 0);
-  return monday;
-}
-
-function toYMD(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
+// The payroll week starts from today's date on the company calendar (Costa Rica), not from the browser's
+// clock or timezone; keys are built from local calendar fields so no timezone can shift a day.
+const toYMD = toYmd;
 
 function getWeekDates(monday: Date): Date[] {
   return Array.from({ length: 6 }, (_, i) => {
@@ -152,7 +144,7 @@ export function PersonalClient() {
   const tc = useTranslations("common");
   const locale = useLocale();
 
-  const [monday, setMonday] = useState(() => getMondayOf(new Date()));
+  const [monday, setMonday] = useState(() => dateFromYmd(mondayOf(todayIn(DEFAULT_COUNTRY))));
   const [attendanceMap, setAttendanceMap] = useState<Record<string, number>>({});
   const [modal, setModal] = useState<"add" | Empleado | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Empleado | null>(null);

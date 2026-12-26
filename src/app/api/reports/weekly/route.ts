@@ -5,6 +5,7 @@ import nodemailer from "nodemailer";
 import { calcularNominaSemana } from "@/modules/personal/calculos";
 import { resumenReporteSemanal } from "@/modules/personal/reporte-semanal";
 import { fetchAdelantosSemana } from "@/modules/personal";
+import { addDays, formatYmd, previousWeekRange } from "@/lib/business-date";
 import { apiError } from "@/lib/api-error";
 import { renderReporteSemanalHtml } from "@/modules/personal/reporte-semanal-html";
 
@@ -18,40 +19,11 @@ function isAuthorized(req: NextRequest): boolean {
 }
 
 // ── Date helpers ──────────────────────────────────────────────────────────────
-
-interface WeekRange {
-  start: string; // YYYY-MM-DD Monday
-  end: string;   // YYYY-MM-DD Saturday
-  label: string; // "28 abr al 2 may 2026"
-}
-
-function getPreviousWeek(override?: string): WeekRange {
-  let monday: Date;
-  if (override) {
-    monday = new Date(override + "T00:00:00");
-  } else {
-    const now = new Date();
-    const day = now.getDay();
-    const daysBack = (day === 0 ? 6 : day - 1) + 7;
-    monday = new Date(now);
-    monday.setDate(now.getDate() - daysBack);
-    monday.setHours(0, 0, 0, 0);
-  }
-  const sabado = new Date(monday);
-  sabado.setDate(monday.getDate() + 5);
-  const fmt = (d: Date) =>
-    d.toLocaleDateString("es-CR", { day: "numeric", month: "short" });
-  return {
-    start: monday.toISOString().slice(0, 10),
-    end:   sabado.toISOString().slice(0, 10),
-    label: `${fmt(monday)} al ${fmt(sabado)} ${sabado.getFullYear()}`,
-  };
-}
+// Week math lives in @/lib/business-date: it works on "YYYY-MM-DD" strings and the Costa Rica
+// calendar, so the result no longer depends on the timezone of the machine running the route.
 
 function fmtDate(d: string) {
-  return new Date(d + "T00:00:00").toLocaleDateString("es-CR", {
-    day: "2-digit", month: "2-digit", year: "numeric",
-  });
+  return formatYmd(d, "es-CR", { day: "2-digit", month: "2-digit", year: "numeric" });
 }
 
 // ── Gmail sender ──────────────────────────────────────────────────────────────
@@ -112,8 +84,11 @@ export async function GET(req: NextRequest) {
   }
   const mail = mailSettings.config;
 
-  const weekOverride = req.nextUrl.searchParams.get("week") ?? undefined;
-  const week = getPreviousWeek(weekOverride);
+  const weekOverride = req.nextUrl.searchParams.get("week") || undefined;
+  if (weekOverride !== undefined && (!/^\d{4}-\d{2}-\d{2}$/.test(weekOverride) || Number.isNaN(Date.parse(weekOverride)))) {
+    return apiError("INVALID_DATA", 400);
+  }
+  const week = previousWeekRange(new Date(), weekOverride);
 
   // ── Fetch data ──
   const [ventas, empleados, asistenciaRows, adelantos] = await Promise.all([
@@ -146,17 +121,8 @@ export async function GET(req: NextRequest) {
   const attMap: Record<string, number> = {};
   asistenciaRows.forEach(a => { attMap[`${a.personal_id}_${a.fecha}`] = Number(a.valor ?? (a.presente ? 1 : 0)); });
 
-  const weekDays: string[] = [];
-  for (let i = 0; i < 6; i++) {
-    const d = new Date(week.start + "T00:00:00");
-    d.setDate(d.getDate() + i);
-    weekDays.push(d.toISOString().slice(0, 10));
-  }
-  const dayLabels = weekDays.map(d =>
-    new Date(d + "T00:00:00").toLocaleDateString("es-CR", {
-      weekday: "short", day: "numeric", month: "short",
-    })
-  );
+  const weekDays = Array.from({ length: 6 }, (_, i) => addDays(week.start, i));
+  const dayLabels = weekDays.map(d => formatYmd(d, "es-CR", { weekday: "short", day: "numeric", month: "short" }));
 
   // ── Aggregate sales ──
   let totalVentasCRC = 0, totalVentasUSD = 0;

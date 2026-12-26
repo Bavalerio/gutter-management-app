@@ -114,6 +114,14 @@ supabase/
   seed.sql         Local seed data
 ```
 
+## Dates and timezones
+
+Vercel and Postgres run on UTC, but the business runs on local time: Costa Rica is UTC-6 and Panama UTC-5, so after 6 p.m. the UTC date is already tomorrow. A record's `fecha` is the local date **of its own country**, and the year in `F-` / `PF-` / `C-` numbers is the local year.
+
+- TypeScript: `src/lib/business-date.ts` (`todayIn(pais)`, `yearIn(pais)`, `previousWeekRange`, ...). Dates travel as `"YYYY-MM-DD"` strings; never use `new Date().toISOString().slice(0, 10)` for a business date.
+- SQL: `public.business_today(pais)` and `public.business_year(pais)`. Never `CURRENT_DATE` / `NOW()::date` for a business date.
+- Keep the two timezone maps in sync. `supabase/maintenance/audit-business-dates.sql` is a read-only query that finds rows saved with a shifted date.
+
 ## Database migrations
 
 Migrations live in `supabase/migrations/`. Locally, `supabase db reset` applies them all. For the hosted Supabase project, run each new migration in the SQL editor **before** deploying code that depends on it.

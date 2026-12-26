@@ -44,4 +44,19 @@ describe("defaultFecha (local calendar date, not UTC)", () => {
     const result = defaultFecha("2026-12-21", "2026-12-26");
     expect(result).toBe("2026-12-22");
   });
+
+  it("uses the employee's country calendar, not the browser's", () => {
+    // 2026-12-26 05:30Z: already 26/12 in Panama (UTC-5), still 25/12 in Costa Rica (UTC-6).
+    const now = new Date("2026-12-26T05:30:00.000Z");
+    expect(defaultFecha("2026-12-21", "2026-12-26", "PA", now)).toBe("2026-12-26");
+    expect(defaultFecha("2026-12-21", "2026-12-26", "CR", now)).toBe("2026-12-25");
+  });
+
+  it("gives the same answer whatever timezone the browser is in", () => {
+    const now = new Date("2026-12-26T00:01:00.000Z"); // evening of 25/12 in Costa Rica
+    for (const tz of ["UTC", "America/Costa_Rica", "Asia/Tokyo"]) {
+      process.env.TZ = tz;
+      expect(defaultFecha("2026-12-21", "2026-12-26", "CR", now), tz).toBe("2026-12-25");
+    }
+  });
 });
