@@ -12,6 +12,7 @@ import {
 } from "./queries";
 import type { CreateVentaInput, SaleFilters } from "./types";
 import { AppError } from "@/lib/errors";
+import { MAX_AMOUNT, assertValidLineAmounts, round2 } from "./amounts";
 
 export const getSales        = (filters?: SaleFilters) => fetchSales(filters);
 export const getSaleById     = (id: string) => fetchSaleById(id);
@@ -27,8 +28,6 @@ export const convertirProforma = convertProformaToSale;
 const MONEDAS = ["CRC", "USD"];
 const PAISES = ["CR", "PA"];
 const TIPOS = ["factura", "proforma"];
-const MAX_AMOUNT = 9_999_999_999.99;
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
  * The server is the source of truth for money: line values are validated and the
@@ -40,14 +39,7 @@ export function normalizeNewSale(input: CreateVentaInput): CreateVentaInput {
     throw new AppError("INVALID_DATA");
   }
 
-  const items = input.items.map(item => {
-    const { cantidad, precio_unitario } = item;
-    const valid =
-      typeof cantidad === "number" && Number.isFinite(cantidad) && cantidad > 0 && cantidad <= MAX_AMOUNT &&
-      typeof precio_unitario === "number" && Number.isFinite(precio_unitario) && precio_unitario >= 0 && precio_unitario <= MAX_AMOUNT;
-    if (!valid) throw new AppError("INVALID_AMOUNT");
-    return { ...item, cantidad: round2(cantidad), precio_unitario: round2(precio_unitario) };
-  });
+  const items = input.items.map(item => ({ ...item, ...assertValidLineAmounts(item.cantidad, item.precio_unitario) }));
 
   const total = round2(items.reduce((sum, i) => sum + round2(i.cantidad * i.precio_unitario), 0));
   if (total > MAX_AMOUNT) throw new AppError("INVALID_AMOUNT");

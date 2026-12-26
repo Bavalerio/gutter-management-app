@@ -6,6 +6,7 @@ import {
   StyleSheet,
 } from "@react-pdf/renderer";
 import type { Venta, VentaItem } from "@/modules/sales/types";
+import { formatYmd } from "@/lib/business-date";
 
 const styles = StyleSheet.create({
   page: {
@@ -141,11 +142,7 @@ export function FacturaPDF({ venta }: Props) {
   const isProforma = venta.tipo === "proforma";
   const docLabel = isProforma ? "PROFORMA" : "FACTURA";
   const paisLabel = venta.pais === "CR" ? "Costa Rica" : "Panamá";
-  const fechaLabel = new Date(venta.fecha).toLocaleDateString("es-CR", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
+  const fechaLabel = formatYmd(venta.fecha, "es-CR", { year: "numeric", month: "long", day: "numeric" });
 
   return (
     <Document>

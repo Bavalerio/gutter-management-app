@@ -4,6 +4,7 @@ import type { Contrato, ContratoAuditEntry, ContratoEstado, CreateContratoInput,
 import { diffContrato } from "./diff";
 import type { DbExecutor } from "@/db/executor";
 import { AppError } from "@/lib/errors";
+import { yearIn } from "@/lib/business-date";
 
 function toContrato(row: typeof schema.contratos.$inferSelect): Contrato {
   return {
@@ -30,31 +31,30 @@ export async function getContratoById(id: string): Promise<Contrato | null> {
   return rows[0] ? toContrato(rows[0]) : null;
 }
 
-async function nextNumero(): Promise<string> {
-  const rows = await db
+async function nextNumero(pais: string, executor: DbExecutor): Promise<string> {
+  const year = yearIn(pais);
+  const rows = await executor
     .select({ numero: schema.contratos.numero })
     .from(schema.contratos)
     .orderBy(desc(schema.contratos.created_at))
     .limit(1);
 
   if (rows.length === 0) {
-    const year = new Date().getFullYear();
     return `C-${year}-001`;
   }
 
   const last = rows[0].numero;
   const match = last.match(/C-(\d{4})-(\d{3,})/);
-  if (!match) return `C-${new Date().getFullYear()}-001`;
+  if (!match) return `C-${year}-001`;
 
-  const year = new Date().getFullYear();
   const lastYear = parseInt(match[1]);
   const seq = lastYear === year ? parseInt(match[2]) + 1 : 1;
   return `C-${year}-${String(seq).padStart(3, "0")}`;
 }
 
-export async function createContrato(input: CreateContratoInput): Promise<Contrato> {
-  const numero = await nextNumero();
-  const rows = await db
+export async function createContrato(input: CreateContratoInput, executor: DbExecutor = db): Promise<Contrato> {
+  const numero = await nextNumero(input.pais, executor);
+  const rows = await executor
     .insert(schema.contratos)
     .values({
       numero,

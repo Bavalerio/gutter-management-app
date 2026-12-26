@@ -4,7 +4,6 @@ import { useState } from "react";
 import { X, Pencil, Trash2, Plus, AlertTriangle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
-import { format } from "date-fns";
 import { formatCurrency } from "@/lib/utils";
 import type { Empleado } from "@/modules/personal/types";
 import type { Adelanto } from "@/modules/personal/types";
@@ -12,6 +11,7 @@ import { useSavingAction } from "@/hooks/useSavingAction";
 import { IconButton } from "@/components/ui/IconButton";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { translateApiError } from "@/lib/error-i18n";
+import { DEFAULT_COUNTRY, todayIn } from "@/lib/business-date";
 
 // ── Advances modal ───────────────────────────────────────────────────────────
 // Lists the employee's advances for the currently displayed week and lets the
@@ -168,14 +168,13 @@ interface AdelantoFormProps {
   onSaved: () => void;
 }
 
-/** Exported for unit testing the local-date boundary logic in isolation. */
-export function defaultFecha(weekStart: string, weekEnd: string): string {
-  // `date-fns`'s `format` reads the Date's local calendar fields, unlike
-  // `toISOString().slice(0, 10)` which is UTC-based: in a negative UTC
-  // offset zone (e.g. Costa Rica, UTC-6) the UTC date rolls over to
-  // tomorrow starting at 6pm local time, which would wrongly default the
-  // advance to a date outside the displayed week in the evening.
-  const today = format(new Date(), "yyyy-MM-dd");
+/**
+ * Default date of a new advance: today on the employee's country calendar when it falls inside the
+ * displayed week, otherwise the week's first day. Exported for unit testing the boundary logic.
+ * (Never the UTC date: in Costa Rica it rolls over to tomorrow at 6 p.m. local time.)
+ */
+export function defaultFecha(weekStart: string, weekEnd: string, pais: string = DEFAULT_COUNTRY, now: Date = new Date()): string {
+  const today = todayIn(pais, now);
   return today >= weekStart && today <= weekEnd ? today : weekStart;
 }
 
@@ -184,7 +183,7 @@ function AdelantoForm({ empleado, initial, weekStart, weekEnd, saving, run, onCa
   const tc = useTranslations("common");
   const te = useTranslations("errors");
   const [monto, setMonto] = useState(String(initial?.monto ?? ""));
-  const [fecha, setFecha] = useState(initial?.fecha ?? defaultFecha(weekStart, weekEnd));
+  const [fecha, setFecha] = useState(initial?.fecha ?? defaultFecha(weekStart, weekEnd, empleado.pais));
   const [nota, setNota] = useState(initial?.nota ?? "");
 
   async function handleSubmit(e: React.FormEvent) {
